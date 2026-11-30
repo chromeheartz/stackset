@@ -1,0 +1,8 @@
+node_modules
+dist
+.DS_Store
+# 로고 작업 중 나온 시안과 미리보기
+brand/concepts/
+brand/round*/
+brand/final/renders/
+brand/final/preview.*
