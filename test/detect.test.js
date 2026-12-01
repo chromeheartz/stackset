@@ -39,3 +39,18 @@ test('공유 명령', () => {
     `npx create-stackset@latest --framework vite --js --repo single --server apollo --client jotai --style tailwind --node 24 --graphql-url 'https://api.example.com/graphql?x=1&y='\\''2'\\'''`,
   )
 })
+
+test('GraphQL 주소는 Vite, Next.js 모두 다시 읽힌다', async () => {
+  const base = await mkdtemp(join(tmpdir(), 'stackset-gql-'))
+  try {
+    for (const framework of ['vite', 'next-app', 'next-pages'])
+      for (const server of ['apollo', 'urql']) {
+        const dir = join(base, `${framework}-${server}`)
+        const a = { ...DEFAULTS, name: 'app', node: 24, framework, server, graphqlUrl: 'https://api.example.com/graphql' }
+        await writeProject(dir, buildFiles(a, { name: 'pnpm' }))
+        assert.equal((await detect(dir)).answers.graphqlUrl, 'https://api.example.com/graphql', `${framework} ${server}`)
+      }
+  } finally {
+    await rm(base, { recursive: true, force: true })
+  }
+})

@@ -160,7 +160,8 @@ export async function detect(root: string): Promise<Detected> {
 
   if (server === 'apollo' || server === 'urql') {
     const env = await readFile(join(app.dir, '.env'), 'utf8').catch(() => '')
-    const url = /^VITE_GRAPHQL_URL=(.+)$/m.exec(env)?.[1]?.trim()
+    // Vite는 VITE_, Next.js는 NEXT_PUBLIC_ 접두어를 쓴다
+    const url = /^(?:VITE|NEXT_PUBLIC)_GRAPHQL_URL=(.+)$/m.exec(env)?.[1]?.trim()
     if (url && url !== DEFAULTS.graphqlUrl) answers.graphqlUrl = url
   }
 
