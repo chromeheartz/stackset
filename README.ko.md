@@ -30,47 +30,7 @@
 npx create-stackset@latest
 ```
 
-```
-┌   stackset  v0.1.1 · 스택을 고르면 프로젝트가 된다
-│
-◇  프로젝트 이름은?
-│  my-app
-◇  프레임워크는?
-│  Next.js App Router
-◇  TypeScript를 쓸까요?
-│  Yes
-◇  레포 구조는?
-│  단일 레포
-◇  서버 상태 관리는?
-│  RTK Query
-◇  클라이언트 상태 관리는? Redux Toolkit ← RTK Query와 같은 store를 써요
-◇  스타일링은?
-│  Tailwind CSS
-│
-◇  이렇게 만들게요 ────────────────────────────────────────╮
-│  이름             my-app                                 │
-│  프레임워크       Next.js App Router                     │
-│  TypeScript       예                                     │
-│  Node             26 (.nvmrc · engines >=26 · 최신 LTS)  │
-│  레포             단일 레포                              │
-│  서버 상태        RTK Query                              │
-│  클라이언트 상태  Redux Toolkit                          │
-│  스타일           Tailwind CSS                           │
-├──────────────────────────────────────────────────────────╯
-◇  이대로 만들까요?
-│  Yes
-◇  파일 18개 생성
-◇  pnpm으로 의존성을 설치할까요?
-│  Yes
-│
-└  완료! 다음 순서로 시작하세요
-
-   cd my-app
-   pnpm dev
-
-   같은 조합을 다른 사람에게 보내려면:
-   npx create-stackset@latest --framework next-app --repo single --server rtk-query --style tailwind
-```
+<p align="center"><a href="https://raw.githubusercontent.com/chromeheartz/stackset/main/docs/terminal-ko.png"><img src="https://raw.githubusercontent.com/chromeheartz/stackset/main/docs/terminal-ko.png" alt="터미널에서 실행한 stackset" width="600"></a></p>
 
 `npm create stackset@latest`, `pnpm create stackset`으로 실행해도 된다. 실행한 패키지 매니저로 설치까지 한다. `npm create`로 플래그를 줄 때만 앞에 `--`가 필요하다: `npm create stackset@latest my-app -- --server swr`.
 

@@ -1,6 +1,6 @@
 {
   "name": "create-stackset",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "질문 몇 개로 React 프로젝트(Vite, Next.js)를 만드는 스캐폴딩 CLI",
   "repository": {
     "type": "git",

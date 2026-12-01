@@ -30,47 +30,7 @@ Save the stack you always use as a preset, send a one-line command to a teammate
 npx create-stackset@latest
 ```
 
-```
-┌   stackset  v0.1.1 · pick your stack, get a project
-│
-◇  Project name?
-│  my-app
-◇  Framework?
-│  Next.js App Router
-◇  Use TypeScript?
-│  Yes
-◇  Repo layout?
-│  Single repo
-◇  Server state?
-│  RTK Query
-◇  Client state? Redux Toolkit ← shares the store with RTK Query
-◇  Styling?
-│  Tailwind CSS
-│
-◇  About to create ───────────────────────────────────────────╮
-│  Name             my-app                                   │
-│  Framework        Next.js App Router                       │
-│  TypeScript       yes                                      │
-│  Node             26 (.nvmrc · engines >=26 · latest LTS)  │
-│  Repo             single repo                              │
-│  Server state     RTK Query                                │
-│  Client state     Redux Toolkit                            │
-│  Styling          Tailwind CSS                             │
-├────────────────────────────────────────────────────────────╯
-◇  Create it?
-│  Yes
-◇  Wrote 18 files
-◇  Install dependencies with pnpm?
-│  Yes
-│
-└  Done! Next steps
-
-   cd my-app
-   pnpm dev
-
-   To send this stack to someone else:
-   npx create-stackset@latest --framework next-app --repo single --server rtk-query --style tailwind
-```
+<p align="center"><a href="https://raw.githubusercontent.com/chromeheartz/stackset/main/docs/terminal-en.png"><img src="https://raw.githubusercontent.com/chromeheartz/stackset/main/docs/terminal-en.png" alt="stackset running in a terminal" width="600"></a></p>
 
 `npm create stackset@latest` and `pnpm create stackset` work too. It installs with the package manager you ran it with. With `npm create`, put `--` before flags: `npm create stackset@latest my-app -- --server swr`.
 
