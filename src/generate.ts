@@ -1,5 +1,6 @@
 import { mkdir, rm, writeFile, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import { L, say } from './i18n.js'
 import { CLIENT, SERVER, STYLE, V, type Answers, type Ctx, type Layer, type Wrap } from './options.js'
 
 export interface PackageManager {
@@ -86,11 +87,11 @@ export function buildFiles(a: Answers, pm: PackageManager): Record<string, strin
           [
             `<h1>${a.name}</h1>`,
             '<section>',
-            `  <h2>서버 상태: ${server.label}</h2>`,
+            `  <h2>${L('서버 상태', 'Server state')}: ${say(server.label)}</h2>`,
             `  <${sc.name} />`,
             '</section>',
             '<section>',
-            `  <h2>클라이언트 상태: ${client.label}</h2>`,
+            `  <h2>${L('클라이언트 상태', 'Client state')}: ${say(client.label)}</h2>`,
             `  <${cc.name} />`,
             '</section>',
           ].join('\n'),

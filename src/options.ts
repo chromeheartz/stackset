@@ -1,3 +1,5 @@
+import { L, type Text } from './i18n.js'
+
 // 질문 선택지와, 각 선택이 프로젝트에 더하는 것(레이어)을 한곳에 둔다.
 
 export const SERVER_IDS = ['tanstack-query', 'swr', 'rtk-query', 'redux-saga', 'apollo', 'urql', 'none'] as const
@@ -50,10 +52,10 @@ export interface Wrap {
 }
 
 export interface Layer {
-  label: string
-  hint: string
+  label: string | Text
+  hint: Text
   /** 고르면 한 줄 띄우는 안내 */
-  warn?: string
+  warn?: Text
   deps?: Record<string, string>
   devDeps?: Record<string, string>
   scripts?: Record<string, string>
@@ -81,10 +83,10 @@ export interface Layer {
   nextPages?: Partial<Layer>
 }
 
-export const FRAMEWORK: Record<Framework, { label: string; hint: string }> = {
-  vite: { label: 'Vite', hint: 'React SPA' },
-  'next-app': { label: 'Next.js App Router', hint: 'app/ · 서버 컴포넌트' },
-  'next-pages': { label: 'Next.js Pages Router', hint: 'pages/' },
+export const FRAMEWORK: Record<Framework, { label: string; hint: Text }> = {
+  vite: { label: 'Vite', hint: { ko: 'React SPA', en: 'React SPA' } },
+  'next-app': { label: 'Next.js App Router', hint: { ko: 'app/ · 서버 컴포넌트', en: 'app/ · Server Components' } },
+  'next-pages': { label: 'Next.js Pages Router', hint: { ko: 'pages/', en: 'pages/' } },
 }
 
 // ponytail: 버전은 0.1.0 작성 시점(2026-11-30) npm 최신값. 템플릿을 고칠 때 같이 올린다.
@@ -113,7 +115,7 @@ export interface Todo {
 `)}
 export async function fetchTodos()${c.t(': Promise<Todo[]>')} {
   const res = await fetch(\`\${API_URL}/todos?_limit=5\`)
-  if (!res.ok) throw new Error(\`요청 실패: \${res.status}\`)
+  if (!res.ok) throw new Error(\`${L('요청 실패', 'Request failed')}: \${res.status}\`)
   return res.json()
 }
 `,
@@ -133,7 +135,7 @@ export const SERVER: Record<ServerId, Layer> = {
   'tanstack-query': {
     label: 'TanStack Query',
     detect: ['@tanstack/react-query'],
-    hint: 'QueryClientProvider + 예제 훅',
+    hint: { ko: 'QueryClientProvider + 예제 훅', en: 'QueryClientProvider + example hook' },
     deps: { '@tanstack/react-query': '^5.108.4', '@tanstack/react-query-devtools': '^5.108.4' },
     wrap: {
       imports: [
@@ -159,8 +161,8 @@ export function useTodos() {
 export function Todos() {
   const { data, isPending, error } = useTodos()
 
-  if (isPending) return <p>불러오는 중...</p>
-  if (error) return <p>에러: {error.message}</p>
+  if (isPending) return <p>${L('불러오는 중...', 'Loading...')}</p>
+  if (error) return <p>${L('에러', 'Error')}: {error.message}</p>
   return (
     ${todoList('data')}
   )
@@ -172,7 +174,7 @@ export function Todos() {
   swr: {
     label: 'SWR',
     detect: ['swr'],
-    hint: 'useSWR 예제 훅',
+    hint: { ko: 'useSWR 예제 훅', en: 'useSWR example hook' },
     deps: { swr: '^2.5.1' },
     component: TODOS,
     files: (c) => ({
@@ -183,8 +185,8 @@ import { fetchTodos } from '../api/todos'
 export function Todos() {
   const { data, error, isLoading } = useSWR('todos', fetchTodos)
 
-  if (isLoading) return <p>불러오는 중...</p>
-  if (error) return <p>에러: {String(error)}</p>
+  if (isLoading) return <p>${L('불러오는 중...', 'Loading...')}</p>
+  if (error) return <p>${L('에러', 'Error')}: {String(error)}</p>
   return (
     ${todoList('(data ?? [])')}
   )
@@ -198,7 +200,7 @@ export function Todos() {
     // RTK Query는 @reduxjs/toolkit 안에 들어 있어서 패키지로는 Redux Toolkit과 구분되지 않는다
     detect: ['@reduxjs/toolkit'],
     detectCode: /\bcreateApi\s*\(/,
-    hint: 'Redux store + createApi',
+    hint: { ko: 'Redux store + createApi', en: 'Redux store + createApi' },
     deps: { '@reduxjs/toolkit': '^2.16.0', 'react-redux': '^9.3.1' },
     component: TODOS,
     files: (c) => ({
@@ -221,8 +223,8 @@ export const { useGetTodosQuery } = api
 export function Todos() {
   const { data, isLoading, error } = useGetTodosQuery()
 
-  if (isLoading) return <p>불러오는 중...</p>
-  if (error) return <p>에러가 났어요</p>
+  if (isLoading) return <p>${L('불러오는 중...', 'Loading...')}</p>
+  if (error) return <p>${L('에러가 났어요', 'Something went wrong')}</p>
   return (
     ${todoList('(data ?? [])')}
   )
@@ -234,7 +236,7 @@ export function Todos() {
   'redux-saga': {
     label: 'redux-saga',
     detect: ['redux-saga'],
-    hint: 'Redux store + saga 미들웨어',
+    hint: { ko: 'Redux store + saga 미들웨어', en: 'Redux store + saga middleware' },
     deps: { '@reduxjs/toolkit': '^2.16.0', 'react-redux': '^9.3.1', 'redux-saga': '^1.6.0' },
     component: TODOS,
     files: (c) => ({
@@ -297,8 +299,8 @@ export function Todos() {
     dispatch(fetchRequested())
   }, [dispatch])
 
-  if (status === 'loading') return <p>불러오는 중...</p>
-  if (status === 'failed') return <p>에러가 났어요</p>
+  if (status === 'loading') return <p>${L('불러오는 중...', 'Loading...')}</p>
+  if (status === 'failed') return <p>${L('에러가 났어요', 'Something went wrong')}</p>
   return (
     ${todoList('items')}
   )
@@ -310,7 +312,7 @@ export function Todos() {
   apollo: {
     label: 'Apollo Client',
     detect: ['@apollo/client'],
-    hint: 'GraphQL',
+    hint: { ko: 'GraphQL', en: 'GraphQL' },
     deps: { '@apollo/client': '^4.3.8', graphql: '^17.1.0', rxjs: '^7.8.2' },
     wrap: {
       imports: ["import { ApolloProvider } from '@apollo/client/react'", "import { makeClient } from '~/graphql/client'"],
@@ -342,9 +344,9 @@ const PING = gql\`
 export function GraphQLStatus() {
   const { data, loading, error } = useQuery${c.t('<{ __typename: string }>')}(PING, { fetchPolicy: 'network-only' })
 
-  if (loading) return <p>GraphQL 연결 중...</p>
-  if (error) return <p>연결 실패: {error.message} (.env의 ${c.envKey('GRAPHQL_URL')}을 확인하세요)</p>
-  return <p>연결됨: {data?.__typename}</p>
+  if (loading) return <p>${L('GraphQL 연결 중...', 'Connecting to GraphQL...')}</p>
+  if (error) return <p>${L('연결 실패', 'Connection failed')}: {error.message} (${L(`.env의 ${c.envKey('GRAPHQL_URL')}을 확인하세요`, `check ${c.envKey('GRAPHQL_URL')} in .env`)})</p>
+  return <p>${L('연결됨', 'Connected')}: {data?.__typename}</p>
 }
 `,
     }),
@@ -353,7 +355,7 @@ export function GraphQLStatus() {
   urql: {
     label: 'urql',
     detect: ['urql', '@urql/core'],
-    hint: 'GraphQL, 가벼움',
+    hint: { ko: 'GraphQL, 가벼움', en: 'GraphQL, lightweight' },
     deps: { urql: '^5.0.4' },
     wrap: {
       imports: ["import { Provider as UrqlProvider } from 'urql'", "import { makeClient } from '~/graphql/client'"],
@@ -378,17 +380,17 @@ export function makeClient() {
 export function GraphQLStatus() {
   const [{ data, fetching, error }] = useQuery${c.t('<{ __typename: string }>')}({ query: 'query Ping { __typename }' })
 
-  if (fetching) return <p>GraphQL 연결 중...</p>
-  if (error) return <p>연결 실패: {error.message} (.env의 ${c.envKey('GRAPHQL_URL')}을 확인하세요)</p>
-  return <p>연결됨: {data?.__typename}</p>
+  if (fetching) return <p>${L('GraphQL 연결 중...', 'Connecting to GraphQL...')}</p>
+  if (error) return <p>${L('연결 실패', 'Connection failed')}: {error.message} (${L(`.env의 ${c.envKey('GRAPHQL_URL')}을 확인하세요`, `check ${c.envKey('GRAPHQL_URL')} in .env`)})</p>
+  return <p>${L('연결됨', 'Connected')}: {data?.__typename}</p>
 }
 `,
     }),
   },
 
   none: {
-    label: '없음',
-    hint: 'fetch + useEffect만',
+    label: { ko: '없음', en: 'None' },
+    hint: { ko: 'fetch + useEffect만', en: 'fetch + useEffect only' },
     component: TODOS,
     files: (c) => ({
       ...API(c),
@@ -405,8 +407,8 @@ export function Todos() {
       .catch((e) => setError(String(e)))
   }, [])
 
-  if (error) return <p>에러: {error}</p>
-  if (!todos) return <p>불러오는 중...</p>
+  if (error) return <p>${L('에러', 'Error')}: {error}</p>
+  if (!todos) return <p>${L('불러오는 중...', 'Loading...')}</p>
   return (
     ${todoList('todos')}
   )
@@ -417,7 +419,7 @@ export function Todos() {
 }
 
 const counterView = (count: string, onClick: string) => `<button type="button" onClick={${onClick}}>
-      눌린 횟수: {${count}}
+      ${L('눌린 횟수', 'Clicks')}: {${count}}
     </button>`
 
 /** 서버 상태가 이 둘이면 Redux store가 이미 생기므로 클라이언트 상태는 Redux Toolkit으로 정해진다 */
@@ -452,7 +454,7 @@ export const CLIENT: Record<ClientId, Layer> = {
   zustand: {
     label: 'Zustand',
     detect: ['zustand'],
-    hint: '스토어 예제 1개',
+    hint: { ko: '스토어 예제 1개', en: 'one example store' },
     deps: { zustand: '^5.1.0' },
     component: COUNTER,
     files: (c) => ({
@@ -485,7 +487,7 @@ export function Counter() {
   jotai: {
     label: 'Jotai',
     detect: ['jotai'],
-    hint: 'atom 예제 1개',
+    hint: { ko: 'atom 예제 1개', en: 'one example atom' },
     deps: { jotai: '^3.0.2' },
     component: COUNTER,
     files: (c) => ({
@@ -510,7 +512,7 @@ export function Counter() {
   'redux-toolkit': {
     label: 'Redux Toolkit',
     detect: ['@reduxjs/toolkit', 'redux'],
-    hint: 'slice 예제 1개',
+    hint: { ko: 'slice 예제 1개', en: 'one example slice' },
     deps: { '@reduxjs/toolkit': '^2.16.0', 'react-redux': '^9.3.1' },
     wrap: {
       imports: ["import { Provider } from 'react-redux'", "import { makeStore } from '~/store'"],
@@ -562,8 +564,11 @@ export function Counter() {
   recoil: {
     label: 'Recoil',
     detect: ['recoil'],
-    hint: '아카이브됨 · 새 프로젝트엔 비추천',
-    warn: 'Recoil은 2025년 1월에 아카이브됐고 React 19에서 실행되지 않아서, 이 프로젝트는 React 18로 만들어요.',
+    hint: { ko: '아카이브됨 · 새 프로젝트엔 비추천', en: 'archived · not for new projects' },
+    warn: {
+      ko: 'Recoil은 2025년 1월에 아카이브됐고 React 19에서 실행되지 않아서, 이 프로젝트는 React 18로 만들어요.',
+      en: 'Recoil was archived in January 2025 and does not run on React 19, so this project uses React 18.',
+    },
     // ponytail: 아래 react 값이 기본 React 19 버전을 덮어쓴다 (generate의 merge 순서)
     deps: { recoil: '^0.7.7', react: '^18.3.1', 'react-dom': '^18.3.1' },
     devDeps: { '@types/react': '^18.3.32', '@types/react-dom': '^18.3.7' },
@@ -595,7 +600,7 @@ export function Counter() {
   mobx: {
     label: 'MobX',
     detect: ['mobx'],
-    hint: 'observable 스토어',
+    hint: { ko: 'observable 스토어', en: 'observable store' },
     deps: { mobx: '^7.1.8', 'mobx-react-lite': '^5.1.4' },
     component: COUNTER,
     files: (c) => ({
@@ -630,7 +635,7 @@ export const Counter = observer(function Counter() {
   valtio: {
     label: 'Valtio',
     detect: ['valtio'],
-    hint: 'proxy 상태',
+    hint: { ko: 'proxy 상태', en: 'proxy state' },
     deps: { valtio: '^2.3.2' },
     component: COUNTER,
     files: (c) => ({
@@ -653,8 +658,8 @@ export function Counter() {
   },
 
   none: {
-    label: '없음',
-    hint: 'useState만',
+    label: { ko: '없음', en: 'None' },
+    hint: { ko: 'useState만', en: 'useState only' },
     component: COUNTER,
     files: (c) => ({
       [`src/components/Counter.${c.jx}`]: `import { useState } from 'react'
@@ -684,7 +689,7 @@ export const STYLE: Record<StyleId, Layer> = {
   tailwind: {
     label: 'Tailwind CSS',
     detect: ['tailwindcss'],
-    hint: 'v4 · 유틸리티 클래스',
+    hint: { ko: 'v4 · 유틸리티 클래스', en: 'v4 · utility classes' },
     devDeps: { tailwindcss: '^4.3.5', '@tailwindcss/vite': '^4.3.5' },
     vitePlugin: { import: "import tailwindcss from '@tailwindcss/vite'", call: 'tailwindcss()' },
     sideImports: ['~/index.css'],
@@ -703,7 +708,7 @@ export const STYLE: Record<StyleId, Layer> = {
 
   'css-modules': {
     label: 'CSS Modules',
-    hint: '추가 의존성 없음',
+    hint: { ko: '추가 의존성 없음', en: 'no extra dependencies' },
     sideImports: ['~/index.css'],
     files: () => ({
       'src/index.css': BODY_CSS,
@@ -715,7 +720,7 @@ export const STYLE: Record<StyleId, Layer> = {
   sass: {
     label: 'Sass',
     detect: ['sass', 'sass-embedded'],
-    hint: 'SCSS 문법',
+    hint: { ko: 'SCSS 문법', en: 'SCSS syntax' },
     devDeps: { 'sass-embedded': '^1.108.2' },
     sideImports: ['~/styles/global.scss'],
     files: () => ({
@@ -738,8 +743,11 @@ ${BODY_CSS}
   'styled-components': {
     label: 'styled-components',
     detect: ['styled-components'],
-    hint: '유지보수 모드 · 기존 코드와 맞출 때',
-    warn: 'styled-components는 2025년 3월부터 유지보수 모드라 새 기능이 나오지 않아요.',
+    hint: { ko: '유지보수 모드 · 기존 코드와 맞출 때', en: 'maintenance mode · for existing code' },
+    warn: {
+      ko: 'styled-components는 2025년 3월부터 유지보수 모드라 새 기능이 나오지 않아요.',
+      en: 'styled-components has been in maintenance mode since March 2025; no new features are coming.',
+    },
     deps: { 'styled-components': '^6.7.0' },
     files: (c) => ({ [`src/styles/GlobalStyle.${c.x}`]: SC_GLOBAL }),
     app: {
@@ -818,7 +826,7 @@ export default class MyDocument extends Document {
   emotion: {
     label: 'Emotion',
     detect: ['@emotion/react', '@emotion/styled'],
-    hint: 'styled + Global',
+    hint: { ko: 'styled + Global', en: 'styled + Global' },
     deps: { '@emotion/react': '^11.14.0', '@emotion/styled': '^11.14.1' },
     app: {
       imports: ["import { Global, css } from '@emotion/react'", "import styled from '@emotion/styled'"],
@@ -874,7 +882,7 @@ export function EmotionRegistry({ children }${c.t(': { children: ReactNode }')})
   'vanilla-extract': {
     label: 'vanilla-extract',
     detect: ['@vanilla-extract/css'],
-    hint: '빌드 타임 · 타입 안전',
+    hint: { ko: '빌드 타임 · 타입 안전', en: 'build time · type-safe' },
     deps: { '@vanilla-extract/css': '^1.21.3' },
     devDeps: { '@vanilla-extract/vite-plugin': '^5.2.6' },
     vitePlugin: { import: "import { vanillaExtractPlugin } from '@vanilla-extract/vite-plugin'", call: 'vanillaExtractPlugin()' },
@@ -903,7 +911,7 @@ export const main = style({ maxWidth: '36rem', margin: '0 auto', padding: '2rem'
   panda: {
     label: 'Panda CSS',
     detect: ['@pandacss/dev'],
-    hint: '빌드 타임 CSS-in-JS',
+    hint: { ko: '빌드 타임 CSS-in-JS', en: 'build-time CSS-in-JS' },
     devDeps: { '@pandacss/dev': '^2.6.0' },
     scripts: { prepare: 'panda codegen' },
     sideImports: ['~/index.css'],

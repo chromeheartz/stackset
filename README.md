@@ -24,7 +24,7 @@ npm create stackset@latest my-app -- --server swr
 pnpm create stackset my-app --server swr
 ```
 
-> The interactive prompts are currently in Korean. Every answer can also be given as a flag (see [Flags](#flags-ci)), so you can skip the prompts entirely.
+The prompts follow your system language (Korean or English). Force one with `--lang en` / `--lang ko` or the `STACKSET_LANG` environment variable. The text inside the generated app follows the same language.
 
 ## What it asks
 

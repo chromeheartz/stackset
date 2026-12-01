@@ -1,5 +1,6 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { L, say } from './i18n.js'
 import { CLIENT, DEFAULTS, FORCES_REDUX, FRAMEWORK, SERVER, STYLE, type Answers, type Framework, type Layer } from './options.js'
 
 export type Shareable = Omit<Answers, 'name' | 'node' | 'graphqlUrl'> & { node?: number; graphqlUrl?: string }
@@ -77,15 +78,15 @@ async function findApp(root: string): Promise<{ dir: string; mono: boolean; othe
 /** 프로젝트의 package.json과 소스를 보고 stackset의 답으로 바꾼다 */
 export async function detect(root: string): Promise<Detected> {
   const rootPkg = await readJson(join(root, 'package.json'))
-  if (!rootPkg) throw new Error(`${root}에 package.json이 없어요. 프로젝트 폴더에서 실행해 주세요.`)
+  if (!rootPkg) throw new Error(L(`${root}에 package.json이 없어요. 프로젝트 폴더에서 실행해 주세요.`, `No package.json in ${root}. Run this inside a project folder.`))
 
   const app = await findApp(root)
   const deps = { ...depsOf(rootPkg), ...depsOf(await readJson(join(app.dir, 'package.json'))) }
-  if (!('react' in deps)) throw new Error('react 의존성이 없어요. stackset은 React 프로젝트만 읽을 수 있어요.')
+  if (!('react' in deps)) throw new Error(L('react 의존성이 없어요. stackset은 React 프로젝트만 읽을 수 있어요.', 'No react dependency. stackset can only read React projects.'))
 
   const evidence: Detected['evidence'] = []
   const notes: string[] = []
-  if (app.others.length) notes.push(`React 앱이 여러 개라 ${app.dir.slice(root.length + 1)}를 기준으로 읽었어요.`)
+  if (app.others.length) notes.push(L(`React 앱이 여러 개라 ${app.dir.slice(root.length + 1)}를 기준으로 읽었어요.`, `Found several React apps; read ${app.dir.slice(root.length + 1)}.`))
 
   let code: string | undefined
   const codeMatches = async (re: RegExp) => {
@@ -102,14 +103,20 @@ export async function detect(root: string): Promise<Detected> {
       if (!pkg) continue
       if (l.detectCode && !(await codeMatches(l.detectCode))) continue
       hits.push(id)
-      why[id] = l.detectCode ? `${pkg} + 코드에 ${l.detectCode.source.replace(/\\[bs]\*?|\\/g, '')}` : pkg
+      why[id] = l.detectCode ? `${pkg} + ${L('코드에', 'code has')} ${l.detectCode.source.replace(/\\[bs]\*?|\\/g, '')}` : pkg
     }
     if (!hits.length) {
-      evidence.push([field, table[fallback].label, fallbackWhy])
+      evidence.push([field, say(table[fallback].label), fallbackWhy])
       return fallback
     }
-    evidence.push([field, table[hits[0]].label, why[hits[0]]!])
-    if (hits.length > 1) notes.push(`${field}: ${hits.map((h) => table[h].label).join(', ')}가 함께 있어서 ${table[hits[0]].label}로 골랐어요.`)
+    evidence.push([field, say(table[hits[0]].label), why[hits[0]]!])
+    if (hits.length > 1) notes.push(
+        `${field}: ` +
+          L(
+            `${hits.map((h) => say(table[h].label)).join(', ')}가 함께 있어서 ${say(table[hits[0]].label)}로 골랐어요.`,
+            `found ${hits.map((h) => say(table[h].label)).join(', ')}; picked ${say(table[hits[0]].label)}.`,
+          ),
+      )
     return hits[0]
   }
 
@@ -119,23 +126,27 @@ export async function detect(root: string): Promise<Detected> {
     const hasApp = (await exists(join(app.dir, 'src/app/layout.tsx'))) || (await exists(join(app.dir, 'src/app/layout.jsx'))) || (await dirExists(join(app.dir, 'app'))) || (await dirExists(join(app.dir, 'src/app')))
     framework = hasApp ? 'next-app' : 'next-pages'
   }
-  evidence.push(['프레임워크', FRAMEWORK[framework].label, framework === 'vite' ? 'next 없음' : framework === 'next-app' ? 'next + app/ 폴더' : 'next + pages/ 폴더'])
-  if (framework !== 'vite' && !(await dirExists(join(app.dir, 'src')))) notes.push('src/ 폴더 없이 루트에 app/, pages/를 둔 구조예요. 새 프로젝트는 src/ 아래에 만들어져요.')
+  evidence.push([
+    L('프레임워크', 'Framework'),
+    FRAMEWORK[framework].label,
+    framework === 'vite' ? L('next 없음', 'no next') : framework === 'next-app' ? L('next + app/ 폴더', 'next + app/ folder') : L('next + pages/ 폴더', 'next + pages/ folder'),
+  ])
+  if (framework !== 'vite' && !(await dirExists(join(app.dir, 'src')))) notes.push(L('src/ 폴더 없이 루트에 app/, pages/를 둔 구조예요. 새 프로젝트는 src/ 아래에 만들어져요.', 'app/ or pages/ sits at the root without src/. New projects are created under src/.'))
 
   const ts = 'typescript' in deps || (await exists(join(app.dir, 'tsconfig.json')))
-  evidence.push(['TypeScript', ts ? '예' : '아니오', ts ? 'typescript 의존성' : 'typescript 없음'])
-  evidence.push(['레포', app.mono ? '모노레포' : '단일 레포', app.mono ? '워크스페이스 설정' : '워크스페이스 없음'])
+  evidence.push(['TypeScript', ts ? L('예', 'yes') : L('아니오', 'no'), ts ? L('typescript 의존성', 'typescript dependency') : L('typescript 없음', 'no typescript')])
+  evidence.push([L('레포', 'Repo'), app.mono ? L('모노레포', 'monorepo') : L('단일 레포', 'single repo'), app.mono ? L('워크스페이스 설정', 'workspaces config') : L('워크스페이스 없음', 'no workspaces')])
 
-  const server = await pick('서버 상태', SERVER, 'none', '해당 라이브러리 없음')
+  const server = await pick(L('서버 상태', 'Server state'), SERVER, 'none', L('해당 라이브러리 없음', 'none of the libraries'))
   let client: Answers['client']
   if (FORCES_REDUX.includes(server)) {
     client = 'redux-toolkit'
-    evidence.push(['클라이언트 상태', CLIENT[client].label, `${SERVER[server].label}와 같은 store`])
+    evidence.push([L('클라이언트 상태', 'Client state'), say(CLIENT[client].label), L(`${say(SERVER[server].label)}와 같은 store`, `same store as ${say(SERVER[server].label)}`)])
   } else {
-    client = await pick('클라이언트 상태', CLIENT, 'none', '해당 라이브러리 없음')
+    client = await pick(L('클라이언트 상태', 'Client state'), CLIENT, 'none', L('해당 라이브러리 없음', 'none of the libraries'))
   }
-  if (framework !== 'vite' && client === 'recoil') notes.push('Recoil은 React 19에서 실행되지 않아서 Next.js와 함께 만들 수 없어요. 공유 명령의 --client를 바꿔 주세요.')
-  const style = await pick('스타일', STYLE, 'css-modules', '해당 라이브러리 없음, 기본 CSS로 봄')
+  if (framework !== 'vite' && client === 'recoil') notes.push(L('Recoil은 React 19에서 실행되지 않아서 Next.js와 함께 만들 수 없어요. 공유 명령의 --client를 바꿔 주세요.', 'Recoil does not run on React 19, so it cannot be created with Next.js. Change --client in the shared command.'))
+  const style = await pick(L('스타일', 'Styling'), STYLE, 'css-modules', L('해당 라이브러리 없음, 기본 CSS로 봄', 'no styling library, treated as plain CSS'))
 
   const answers: Shareable = { framework, ts, repo: app.mono ? 'mono' : 'single', server, client, style }
 

@@ -24,6 +24,8 @@ npm create stackset@latest my-app -- --server swr
 pnpm create stackset my-app --server swr
 ```
 
+질문 화면은 시스템 언어(한국어 또는 영어)를 따른다. `--lang ko` / `--lang en` 이나 환경 변수 `STACKSET_LANG`으로 고정할 수 있다. 생성되는 앱 화면의 문구도 같은 언어로 만들어진다.
+
 ## 묻는 것
 
 | 질문 | 선택지 |
