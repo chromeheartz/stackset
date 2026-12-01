@@ -103,7 +103,7 @@ export async function detect(root: string): Promise<Detected> {
       if (!pkg) continue
       if (l.detectCode && !(await codeMatches(l.detectCode))) continue
       hits.push(id)
-      why[id] = l.detectCode ? `${pkg} + ${L('코드에', 'code has')} ${l.detectCode.source.replace(/\\[bs]\*?|\\/g, '')}` : pkg
+      why[id] = l.detectCode ? `${pkg} + ${L('코드에', 'code has')} ${l.detectCode.source.replace(/\\[bs]\*?|\\\(|\\/g, '')}` : pkg
     }
     if (!hits.length) {
       evidence.push([field, say(table[fallback].label), fallbackWhy])
