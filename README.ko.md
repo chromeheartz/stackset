@@ -14,9 +14,9 @@
 
 # create-stackset
 
-질문 몇 개에 답하면 React 프로젝트(Vite, Next.js)를 만들어 주는 스캐폴딩 CLI. 프레임워크, 서버 상태, 클라이언트 상태, 스타일을 고르면 서로 연결된 채로 바로 실행되는 프로젝트가 나온다.
+질문 몇 개에 답하면 React 프로젝트(Vite, Next.js, Electron)를 만들어 주는 스캐폴딩 CLI. 프레임워크, 서버 상태, 클라이언트 상태, 스타일을 고르면 서로 연결된 채로 바로 실행되는 프로젝트가 나온다.
 
-- **프레임워크:** Vite, Next.js App Router, Next.js Pages Router
+- **프레임워크:** Vite, Next.js App Router, Next.js Pages Router, Electron
 - **서버 상태:** TanStack Query, SWR, RTK Query, redux-saga, Apollo Client, urql
 - **클라이언트 상태:** Zustand, Jotai, Redux Toolkit, Recoil, MobX, Valtio
 - **스타일:** Tailwind CSS, CSS Modules, Sass, styled-components, Emotion, vanilla-extract, Panda CSS
@@ -34,11 +34,11 @@ npx create-stackset@latest
 
 `npm create stackset@latest`, `pnpm create stackset`으로 실행해도 된다. 실행한 패키지 매니저로 설치까지 한다. `npm create`로 플래그를 줄 때만 앞에 `--`가 필요하다: `npm create stackset@latest my-app -- --server swr`.
 
-질문 화면은 시스템 언어(한국어 또는 영어)를 따른다. `--lang ko`나 환경 변수 `STACKSET_LANG`으로 고정할 수 있다. 생성되는 앱 화면의 문구도 같은 언어로 만들어진다.
+질문 화면은 기본이 영어다. 한국어로 보려면 `--lang ko`를 붙이거나 환경 변수 `STACKSET_LANG=ko`를 설정한다. 생성되는 앱 화면의 문구도 같은 언어로 만들어진다.
 
 ## 만들어지는 것
 
-선택마다 의존성만 넣는 게 아니라 동작하는 예제 코드를 넣는다. 서버 상태 라이브러리로 불러오는 할 일 목록, 클라이언트 상태 라이브러리로 만든 카운터, 고른 스타일 방식으로 꾸민 화면이 들어 있다.
+선택마다 의존성만 넣는 게 아니라 동작하는 예제 코드를 넣는다. 서버 상태 라이브러리로 불러오는 할 일 목록, 클라이언트 상태 라이브러리로 만든 다크/라이트 테마 전환, 고른 스타일 방식으로 꾸민 화면이 들어 있다. 화면에는 예제마다 파일 위치와, 처음부터 시작할 때 지울 파일 목록도 나온다.
 
 <table>
 <tr><th>Vite + TanStack Query + Zustand + Tailwind</th><th>Next.js App Router + RTK Query + styled-components</th></tr>
@@ -54,10 +54,10 @@ my-app/
 │  ├─ index.css        @import "tailwindcss"
 │  ├─ api/todos.ts
 │  ├─ queries/useTodos.ts
-│  ├─ stores/useCounterStore.ts
+│  ├─ stores/useThemeStore.ts
 │  └─ components/
 │     ├─ Todos.tsx
-│     └─ Counter.tsx
+│     └─ ThemeToggle.tsx
 ├─ .nvmrc
 └─ package.json
 ```
@@ -75,7 +75,7 @@ my-app/
 │  ├─ lib/registry.tsx SSR styles
 │  ├─ store/index.ts   makeStore()
 │  ├─ services/api.ts  createApi
-│  ├─ features/counter/counterSlice.ts
+│  ├─ features/theme/themeSlice.ts
 │  ├─ App.tsx
 │  └─ components/
 ├─ .nvmrc
@@ -89,7 +89,8 @@ my-app/
 
 - **Redux store는 하나:** RTK Query나 redux-saga를 고르면 클라이언트 상태는 Redux Toolkit으로 정해진다. store가 두 개로 갈라지지 않게 하기 위해서다.
 - **서버에서 안전한 Next.js:** TanStack Query 클라이언트, Redux store, Apollo·urql 클라이언트를 요청마다 새로 만든다. 서버에서 사용자끼리 캐시가 섞이지 않는다. styled-components와 Emotion은 서버 렌더링에 필요한 설정까지 넣어 준다(App Router는 스타일 registry, Pages Router는 `_document`).
-- **Recoil:** React 19에서 실행되지 않는다. Vite에서 고르면 React 18로 만들고, Next.js(React 19 기준)에서는 고를 수 없다.
+- **Recoil:** React 19에서 실행되지 않는다. Vite나 Electron에서 고르면 React 18로 만들고, Next.js(React 19 기준)에서는 고를 수 없다.
+- **Electron:** electron-vite로 만든다. 화면은 Vite 프로젝트처럼 `index.html`과 `src/`에 있고, `electron/main`과 `electron/preload`에 main 프로세스와 `ping` IPC 예제가 들어 있다.
 - **Next.js의 vanilla-extract:** 플러그인이 webpack 전용이라 `dev`와 `build`에 `--webpack`을 붙인다.
 - **Node 버전:** 묻지 않는다. 실행 시점의 최신 LTS를 `.nvmrc`, `engines`, `@types/node`에 적는다. 지금 쓰는 Node가 더 낮으면 끝 화면에서 `nvm install`을 안내한다.
 
@@ -141,7 +142,7 @@ npx create-stackset@latest --detect --save-preset company   # 내 프리셋으�
 | 플래그 | 값 | 기본값 |
 |---|---|---|
 | `[이름]` | 프로젝트 폴더이자 패키지 이름 | 질문, `--yes`면 `my-app` |
-| `--framework` | `vite` · `next-app` · `next-pages` | `vite` |
+| `--framework` | `vite` · `next-app` · `next-pages` · `electron` | `vite` |
 | `--js` | TypeScript 대신 JavaScript | TypeScript |
 | `--repo` | `single` · `mono` | `single` |
 | `--server` | `tanstack-query` · `swr` · `rtk-query` · `redux-saga` · `apollo` · `urql` · `none` | `tanstack-query` |
@@ -152,7 +153,7 @@ npx create-stackset@latest --detect --save-preset company   # 내 프리셋으�
 | `--preset` | 프리셋 이름 또는 `./파일.json` | |
 | `--save-preset` | 이번 조합을 저장할 이름 | |
 | `--detect [폴더]` | 만드는 대신 기존 프로젝트를 읽음 | |
-| `--lang` | `ko` · `en` | 시스템 언어 |
+| `--lang` | `ko` · `en` | `en` |
 | `-y`, `--yes` | 빠진 값은 기본값으로, 확인은 모두 예로 | |
 | `--skip-install` | 의존성 설치 건너뛰기 | |
 
@@ -167,7 +168,7 @@ npx create-stackset@latest my-app --yes --framework next-app --server swr --clie
 ```bash
 git clone https://github.com/chromeheartz/stackset && cd stackset
 pnpm install
-pnpm test        # 빌드 후 2,828개 조합 검사: import가 파일·의존성으로 이어지는지, --detect로 다시 읽으면 같은 답인지
+pnpm test        # 빌드 후 3,864개 조합 검사: import가 파일·의존성으로 이어지는지, --detect로 다시 읽으면 같은 답인지
 npm link         # 어디서든 create-stackset 으로 실행
 ```
 

@@ -1,7 +1,7 @@
 import { mkdir, rm, writeFile, stat } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { dirname, join, posix } from 'node:path'
 import { L, say } from './i18n.js'
-import { CLIENT, SERVER, STYLE, V, type Answers, type Ctx, type Layer, type Wrap } from './options.js'
+import { CLIENT, FRAMEWORK, SERVER, STYLE, V, isNext, type Answers, type Ctx, type Layer, type Wrap } from './options.js'
 
 export interface PackageManager {
   name: 'npm' | 'pnpm' | 'yarn' | 'bun'
@@ -15,7 +15,7 @@ const sortKeys = (o: Record<string, string>): Record<string, string> =>
 
 /** Next.js면 next, 그 위에 nextApp/nextPages 값을 덮어쓴다 */
 function resolve(l: Layer, a: Answers): Layer {
-  if (a.framework === 'vite') return l
+  if (!isNext(a.framework)) return l
   return { ...l, ...l.next, ...(a.framework === 'next-app' ? l.nextApp : l.nextPages) }
 }
 
@@ -30,6 +30,33 @@ function enclose(open: string, close: string, inner: string): string {
   return [o0, ...[...oRest, inner, ...cLines].map((l) => indent(l, 2)), cLast].join('\n')
 }
 
+const BRACE = 'M94 50 C70 50 72 70 72 92 L72 106 C72 119 66 126 52 128 C66 130 72 137 72 150 L72 164 C72 186 70 206 94 206'
+
+const IMPORT = /(?:^|\n)\s*(?:import|export)\s[^'"]*?from\s+'([^']+)'|(?:^|\n)import\s+'([^']+)'/g
+const stem = (p: string) => p.replace(/\.(t|j)sx?$/, '').replace(/\/index$/, '')
+
+/** 예제(components와 서버·클라이언트 예제 파일) 중에서, App을 빼고 남는 파일이 하나도 불러오지 않는 것. 지워도 import가 깨지지 않는다 */
+export function deletable(files: Record<string, string>): string[] {
+  const isApp = (p: string) => /^src\/App\.(t|j)sx$/.test(p)
+  const imports = (p: string) =>
+    [...files[p].matchAll(IMPORT)]
+      .map((m) => m[1] ?? m[2])
+      .filter((spec) => spec.startsWith('.') || spec.startsWith('~/'))
+      .map((spec) => stem(spec.startsWith('~/') ? 'src/' + spec.slice(2) : posix.normalize(posix.join(posix.dirname(p), spec))))
+  const safe = new Set(Object.keys(files).filter((p) => /^src\/(components|api|queries|hooks|graphql|features|atoms|stores|state|sagas|services)\//.test(p) && /\.(t|j)sx?$/.test(p)))
+  for (let changed = true; changed; ) {
+    changed = false
+    for (const f of safe) {
+      const used = Object.keys(files).some((g) => !safe.has(g) && !isApp(g) && /\.(t|j)sx?$/.test(g) && imports(g).includes(stem(f)))
+      if (used) {
+        safe.delete(f)
+        changed = true
+      }
+    }
+  }
+  return [...safe].sort()
+}
+
 /** Provider를 바깥부터 순서대로 감싼 JSX */
 function wrapTree(wraps: Wrap[], inner: string): string {
   let tree = inner
@@ -39,7 +66,8 @@ function wrapTree(wraps: Wrap[], inner: string): string {
 
 /** 답을 받아 "경로 → 내용" 목록을 만든다. 디스크에는 아무것도 쓰지 않는다. */
 export function buildFiles(a: Answers, pm: PackageManager): Record<string, string> {
-  const next = a.framework !== 'vite'
+  const next = isNext(a.framework)
+  const electron = a.framework === 'electron'
   const ctx: Ctx = {
     a,
     x: a.ts ? 'ts' : 'js',
@@ -65,17 +93,46 @@ export function buildFiles(a: Answers, pm: PackageManager): Record<string, strin
   const wrapImports = (depth: number) => wraps.flatMap((w) => w.imports.map((i) => fromSrc(i, depth)))
   const sides = (depth: number) => sideImports.map((p) => fromSrc(`import '${p}'`, depth))
 
+  if (electron) Object.assign(app, electronFiles(ctx))
+  // App보다 진입 파일을 먼저 만든다. "지워도 되는 파일"을 계산하려면 App 말고 누가 무엇을 불러오는지 알아야 해서다
+  if (!next) Object.assign(app, viteEntry(a, ctx, layers, wraps, wrapImports(0), sides(0)))
+  if (next) Object.assign(app, nextEntry(a, ctx, layers, wraps, wrapImports(1), sides(1)))
+
   // App: 세 프레임워크가 같은 파일을 쓴다. App Router에서는 hook을 쓰므로 클라이언트 컴포넌트로 둔다
   const useClient = a.framework === 'next-app' ? "'use client'\n\n" : ''
   const look = style.app!
   const sc = server.component!
   const cc = client.component!
+  const own = (l: Layer) => Object.keys(l.files?.(ctx) ?? {}).filter((p) => p.startsWith('src/') && !p.startsWith('src/components/'))
+  const code = (p: string) => `<code>${p}</code>`
+  const where: [string, string[]][] = [
+    [L('서버 상태', 'Server state'), [`src/${sc.file}.${ctx.jx}`, ...own(server)]],
+    [L('클라이언트 상태', 'Client state'), [`src/${cc.file}.${ctx.jx}`, ...own(client)]],
+    [L('스타일', 'Styling'), Object.keys(style.files?.(ctx) ?? {})],
+    ...(electron ? [['Electron', [`electron/main.${ctx.x}`, `electron/preload.${ctx.x}`]] as [string, string[]]] : []),
+  ]
+  const fresh = deletable(app)
+  const logo = [
+    '<svg className="logo" viewBox="0 0 256 256" fill="none" stroke="currentColor" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" aria-label="stackset">',
+    `  <path d="${BRACE}" />`,
+    `  <path d="${BRACE}" transform="matrix(-1 0 0 1 256 0)" />`,
+    '  <path d="M102 98 H154 M102 128 H154 M102 158 H154" />',
+    '</svg>',
+  ]
+  const card = (title: string, file: string, inner: string[]) => [
+    '<section>',
+    `  <h2>${title}</h2>`,
+    `  <code className="file">${file}</code>`,
+    ...inner.map((l) => `  ${l}`),
+    '</section>',
+  ]
   app[`src/App.${ctx.jx}`] =
     useClient +
     [
       ...look.imports,
       `import { ${cc.name} } from './${cc.file}'`,
       `import { ${sc.name} } from './${sc.file}'`,
+      ...(electron ? ["import { Ping } from './components/Ping'"] : []),
       ...(look.decl ? ['', look.decl] : []),
       '',
       'export default function App() {',
@@ -85,15 +142,39 @@ export function buildFiles(a: Answers, pm: PackageManager): Record<string, strin
           look.open,
           look.close,
           [
-            `<h1>${a.name}</h1>`,
-            '<section>',
-            `  <h2>${L('서버 상태', 'Server state')}: ${say(server.label)}</h2>`,
-            `  <${sc.name} />`,
-            '</section>',
-            '<section>',
-            `  <h2>${L('클라이언트 상태', 'Client state')}: ${say(client.label)}</h2>`,
-            `  <${cc.name} />`,
-            '</section>',
+            '<header className="guide">',
+            ...logo.map((l) => `  ${l}`),
+            `  <h1>${a.name}</h1>`,
+            `  <p className="hint">Edit ${code(`src/App.${ctx.jx}`)} and save to reload.</p>`,
+            '  <ul className="chips">',
+            ...[FRAMEWORK[a.framework].label, say(server.label), say(client.label), say(style.label)].map((t) => `    <li>${t}</li>`),
+            '  </ul>',
+            `  <h2>${L('파일 위치', 'Where things live')}</h2>`,
+            '  <ul className="map">',
+            ...where.map(([t, files]) => `    <li><b>${t}</b>${files.map(code).join('')}</li>`),
+            '  </ul>',
+            `  <h2>${L('처음부터 시작하기', 'Start from scratch')}</h2>`,
+            `  <p className="fresh">${L('예제를 걷어 내려면 이 App을 비우고 아래 파일을 지우세요. Provider와 설정 파일은 그대로 두면 됩니다.', 'To drop the examples, empty this App and delete the files below. Providers and config stay as they are.')}</p>`,
+            '  <ul className="fresh-files">',
+            ...fresh.map((f) => `    <li>${code(f)}</li>`),
+            '  </ul>',
+            '</header>',
+            '<div className="demos">',
+            ...[
+              ...card(`${L('서버 상태', 'Server state')} · ${say(server.label)}`, `src/${sc.file}.${ctx.jx}`, [`<${sc.name} />`]),
+              ...card(`${L('클라이언트 상태', 'Client state')} · ${say(client.label)}`, `src/${cc.file}.${ctx.jx}`, [`<${cc.name} />`]),
+              ...(electron ? card('Electron IPC', `electron/main.${ctx.x}`, ['<Ping />']) : []),
+              // 만든 도구를 알리는 카드. 어느 언어로 만들어도 영어로 둔다. 필요 없으면 이 footer만 지우면 된다
+              '<footer>',
+              '  <p>Made with stackset. If it helped, a ⭐ on GitHub means a lot!</p>',
+              '  <p>Found a bug or want another library? Issues and PRs are welcome.</p>',
+              '  <p>',
+              '    <a href="https://github.com/chromeheartz/stackset" target="_blank" rel="noreferrer">⭐ GitHub</a>',
+              '    <a href="https://github.com/chromeheartz/stackset/issues" target="_blank" rel="noreferrer">Open an issue</a>',
+              '  </p>',
+              '</footer>',
+            ].map((l) => `  ${l}`),
+            '</div>',
           ].join('\n'),
         ),
         4,
@@ -105,9 +186,6 @@ export function buildFiles(a: Answers, pm: PackageManager): Record<string, strin
   if (useClient) {
     for (const p of Object.keys(app)) if (p.startsWith('src/components/')) app[p] = useClient + app[p]
   }
-
-  if (a.framework === 'vite') Object.assign(app, viteEntry(a, ctx, layers, wraps, wrapImports(0), sides(0)))
-  else Object.assign(app, nextEntry(a, ctx, layers, wraps, wrapImports(1), sides(1)))
 
   if (a.ts) {
     const include = layers.flatMap((l) => l.tsInclude ?? [])
@@ -145,9 +223,9 @@ export function buildFiles(a: Answers, pm: PackageManager): Record<string, strin
               noEmit: true,
               skipLibCheck: true,
               isolatedModules: true,
-              types: ['vite/client'],
+              types: ['vite/client', ...(electron ? ['node'] : [])],
             },
-            include: ['src', ...include],
+            include: ['src', ...(electron ? ['electron'] : []), ...include],
           },
     )
   }
@@ -165,10 +243,14 @@ export function buildFiles(a: Answers, pm: PackageManager): Record<string, strin
     private: true,
     version: '0.0.0',
     type: 'module',
+    ...(electron ? { main: './out/main/main.js' } : {}),
     scripts: {
       ...(next
         ? { dev: 'next dev', build: 'next build', start: 'next start' }
-        : { dev: 'vite', build: a.ts ? 'tsc && vite build' : 'vite build', preview: 'vite preview' }),
+        : electron
+          ? // ponytail: Electron 45부터 설치 때 실행 파일을 받지 않아서, electron-vite가 찾기 전에 install-electron으로 받아 둔다 (이미 있으면 바로 끝난다)
+            { dev: 'install-electron && electron-vite dev', build: a.ts ? 'tsc && electron-vite build' : 'electron-vite build', preview: 'install-electron && electron-vite preview' }
+          : { dev: 'vite', build: a.ts ? 'tsc && vite build' : 'vite build', preview: 'vite preview' }),
       ...merge('scripts'),
     },
     ...(mono ? {} : { engines }),
@@ -180,6 +262,7 @@ export function buildFiles(a: Answers, pm: PackageManager): Record<string, strin
     }),
     devDependencies: sortKeys({
       ...(next ? {} : { vite: V.vite, '@vitejs/plugin-react': V['@vitejs/plugin-react'] }),
+      ...(electron ? { electron: V.electron, 'electron-vite': V['electron-vite'] } : {}),
       ...(a.ts ? tsDeps : {}),
       // JS 프로젝트에는 타입 패키지를 넣지 않는다
       ...Object.fromEntries(Object.entries(merge('devDeps')).filter(([k]) => a.ts || !k.startsWith('@types/'))),
@@ -188,7 +271,7 @@ export function buildFiles(a: Answers, pm: PackageManager): Record<string, strin
 
   const ignore = [
     'node_modules',
-    ...(next ? ['.next', 'out', 'next-env.d.ts', '*.tsbuildinfo'] : ['dist']),
+    ...(next ? ['.next', 'out', 'next-env.d.ts', '*.tsbuildinfo'] : electron ? ['out'] : ['dist']),
     '.env*.local',
     ...layers.flatMap((l) => l.gitignore ?? []),
   ]
@@ -204,7 +287,7 @@ export function buildFiles(a: Answers, pm: PackageManager): Record<string, strin
   out['turbo.json'] = json({
     $schema: 'https://turborepo.com/schema.json',
     tasks: {
-      build: { dependsOn: ['^build'], outputs: next ? ['.next/**', '!.next/cache/**'] : ['dist/**'] },
+      build: { dependsOn: ['^build'], outputs: next ? ['.next/**', '!.next/cache/**'] : electron ? ['out/**'] : ['dist/**'] },
       dev: { cache: false, persistent: true },
     },
   })
@@ -243,16 +326,27 @@ function viteEntry(a: Answers, ctx: Ctx, layers: Layer[], wraps: Wrap[], imports
   ].join('\n')
 
   const plugins = layers.flatMap((l) => (l.vitePlugin ? [l.vitePlugin] : []))
-  files[`vite.config.${ctx.x}`] = [
-    "import { defineConfig } from 'vite'",
-    "import react from '@vitejs/plugin-react'",
-    ...plugins.map((p) => p.import),
-    '',
-    'export default defineConfig({',
-    `  plugins: [${['react()', ...plugins.map((p) => p.call)].join(', ')}],`,
-    '})',
-    '',
-  ].join('\n')
+  const pluginList = `plugins: [${['react()', ...plugins.map((p) => p.call)].join(', ')}],`
+  const head = ["import react from '@vitejs/plugin-react'", ...plugins.map((p) => p.import), '']
+  files[a.framework === 'electron' ? `electron.vite.config.${ctx.x}` : `vite.config.${ctx.x}`] = (
+    a.framework === 'electron'
+      ? [
+          "import { defineConfig } from 'electron-vite'",
+          ...head,
+          // 화면(renderer)은 Vite 프로젝트와 같은 자리(index.html, src/)에 두고, main과 preload만 electron/에 둔다
+          'export default defineConfig({',
+          `  main: { build: { rollupOptions: { input: 'electron/main.${ctx.x}' } } },`,
+          `  preload: { build: { rollupOptions: { input: 'electron/preload.${ctx.x}' } } },`,
+          "  renderer: {",
+          "    root: '.',",
+          "    build: { rollupOptions: { input: 'index.html' } },",
+          `    ${pluginList}`,
+          '  },',
+          '})',
+          '',
+        ]
+      : ["import { defineConfig } from 'vite'", ...head, 'export default defineConfig({', `  ${pluginList}`, '})', '']
+  ).join('\n')
 
   files['index.html'] = `<!doctype html>
 <html lang="ko">
@@ -266,6 +360,64 @@ function viteEntry(a: Answers, ctx: Ctx, layers: Layer[], wraps: Wrap[], imports
     <script type="module" src="/src/main.${ctx.jx}"></script>
   </body>
 </html>
+`
+  return files
+}
+
+/** main 프로세스, preload, 그리고 preload가 연 API를 화면에서 부르는 예제 */
+function electronFiles(ctx: Ctx): Record<string, string> {
+  const files: Record<string, string> = {}
+  files[`electron/main.${ctx.x}`] = `import { app, BrowserWindow, ipcMain, shell } from 'electron'
+import { join } from 'node:path'
+
+function createWindow() {
+  const win = new BrowserWindow({
+    width: 1000,
+    height: 760,
+    // ESM preload(.mjs)는 sandbox를 끈 창에서만 불러올 수 있다
+    webPreferences: { preload: join(import.meta.dirname, '../preload/preload.mjs'), sandbox: false },
+  })
+  // dev에서는 electron-vite가 띄운 개발 서버, build 뒤에는 만들어진 파일을 연다
+  // target="_blank" 링크는 앱 창이 아니라 기본 브라우저로 연다
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    shell.openExternal(url)
+    return { action: 'deny' }
+  })
+  if (process.env.ELECTRON_RENDERER_URL) win.loadURL(process.env.ELECTRON_RENDERER_URL)
+  else win.loadFile(join(import.meta.dirname, '../renderer/index.html'))
+}
+
+ipcMain.handle('ping', () => \`pong from Electron \${process.versions.electron}\`)
+
+app.whenReady().then(() => {
+  createWindow()
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+  })
+})
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit()
+})
+`
+  files[`electron/preload.${ctx.x}`] = `import { contextBridge, ipcRenderer } from 'electron'
+
+// 화면에는 ipcRenderer를 통째로 주지 않고 필요한 함수만 연다
+contextBridge.exposeInMainWorld('api', {
+  ping: () => ipcRenderer.invoke('ping'),
+})
+`
+  if (ctx.a.ts) files['src/electron.d.ts'] = 'interface Window {\n  api: { ping: () => Promise<string> }\n}\n'
+  files[`src/components/Ping.${ctx.jx}`] = `import { useState } from 'react'
+
+export function Ping() {
+  const [reply, setReply] = useState${ctx.t('<string | null>')}(null)
+  return (
+    <p>
+      <button onClick={() => window.api.ping().then(setReply)}>ping</button> {reply}
+    </p>
+  )
+}
 `
   return files
 }

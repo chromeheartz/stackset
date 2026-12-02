@@ -14,9 +14,9 @@
 
 # create-stackset
 
-A scaffolding CLI that builds a React project (Vite or Next.js) from a few answers: framework, server state, client state and styling, wired together and ready to run.
+A scaffolding CLI that builds a React project (Vite, Next.js or Electron) from a few answers: framework, server state, client state and styling, wired together and ready to run.
 
-- **Framework:** Vite, Next.js App Router, Next.js Pages Router
+- **Framework:** Vite, Next.js App Router, Next.js Pages Router, Electron
 - **Server state:** TanStack Query, SWR, RTK Query, redux-saga, Apollo Client, urql
 - **Client state:** Zustand, Jotai, Redux Toolkit, Recoil, MobX, Valtio
 - **Styling:** Tailwind CSS, CSS Modules, Sass, styled-components, Emotion, vanilla-extract, Panda CSS
@@ -34,11 +34,11 @@ npx create-stackset@latest
 
 `npm create stackset@latest` and `pnpm create stackset` work too. It installs with the package manager you ran it with. With `npm create`, put `--` before flags: `npm create stackset@latest my-app -- --server swr`.
 
-The prompts follow your system language (English or Korean). Force one with `--lang en` or the `STACKSET_LANG` environment variable. Text inside the generated app follows the same language.
+The prompts are in English by default. Switch to Korean with `--lang ko` or `STACKSET_LANG=ko`. Text inside the generated app follows the same language.
 
 ## What you get
 
-Each choice adds working example code, not just a dependency: a todo list fetched with your server-state library, a counter on your client-state library, and the page styled with your styling choice.
+Each choice adds working example code, not just a dependency: a todo list fetched with your server-state library, a dark/light theme switch on your client-state library, and the page styled with your styling choice. The page also maps where each example lives and lists the files to delete when you want to start from scratch.
 
 <table>
 <tr><th>Vite + TanStack Query + Zustand + Tailwind</th><th>Next.js App Router + RTK Query + styled-components</th></tr>
@@ -54,10 +54,10 @@ my-app/
 │  ├─ index.css        @import "tailwindcss"
 │  ├─ api/todos.ts
 │  ├─ queries/useTodos.ts
-│  ├─ stores/useCounterStore.ts
+│  ├─ stores/useThemeStore.ts
 │  └─ components/
 │     ├─ Todos.tsx
-│     └─ Counter.tsx
+│     └─ ThemeToggle.tsx
 ├─ .nvmrc
 └─ package.json
 ```
@@ -75,7 +75,7 @@ my-app/
 │  ├─ lib/registry.tsx SSR styles
 │  ├─ store/index.ts   makeStore()
 │  ├─ services/api.ts  createApi
-│  ├─ features/counter/counterSlice.ts
+│  ├─ features/theme/themeSlice.ts
 │  ├─ App.tsx
 │  └─ components/
 ├─ .nvmrc
@@ -89,7 +89,8 @@ my-app/
 
 - **One Redux store:** picking RTK Query or redux-saga sets client state to Redux Toolkit, so the app never ends up with two stores.
 - **Server-safe Next.js:** the TanStack Query client, the Redux store and the Apollo/urql clients are created once per request, so cached data never leaks between users. styled-components and Emotion come with the server-rendering setup they need: a style registry for the App Router, `_document` for the Pages Router.
-- **Recoil:** it does not run on React 19. With Vite you get a React 18 project; with Next.js (built on React 19) it is not offered.
+- **Recoil:** it does not run on React 19. With Vite or Electron you get a React 18 project; with Next.js (built on React 19) it is not offered.
+- **Electron:** built with electron-vite. The screen lives in `index.html` and `src/` like a Vite project; `electron/main` and `electron/preload` hold the main process and a `ping` IPC example.
 - **vanilla-extract on Next.js:** its plugin is webpack-only, so `dev` and `build` run with `--webpack`.
 - **Node version:** not asked. The latest LTS at run time goes into `.nvmrc`, `engines` and `@types/node`. If your current Node is older, the last screen tells you to run `nvm install`.
 
@@ -141,7 +142,7 @@ Every question has a flag, so the CLI also runs without prompts (CI, scripts).
 | Flag | Values | Default |
 |---|---|---|
 | `[name]` | project folder and package name | asked, or `my-app` with `--yes` |
-| `--framework` | `vite` · `next-app` · `next-pages` | `vite` |
+| `--framework` | `vite` · `next-app` · `next-pages` · `electron` | `vite` |
 | `--js` | JavaScript instead of TypeScript | TypeScript |
 | `--repo` | `single` · `mono` | `single` |
 | `--server` | `tanstack-query` · `swr` · `rtk-query` · `redux-saga` · `apollo` · `urql` · `none` | `tanstack-query` |
@@ -152,7 +153,7 @@ Every question has a flag, so the CLI also runs without prompts (CI, scripts).
 | `--preset` | preset name or `./file.json` | |
 | `--save-preset` | name to save this stack under | |
 | `--detect [dir]` | read an existing project instead of creating one | |
-| `--lang` | `en` · `ko` | system language |
+| `--lang` | `en` · `ko` | `en` |
 | `-y`, `--yes` | fill missing values with defaults, answer yes to every confirm | |
 | `--skip-install` | do not install dependencies | |
 
@@ -167,7 +168,7 @@ npx create-stackset@latest my-app --yes --framework next-app --server swr --clie
 ```bash
 git clone https://github.com/chromeheartz/stackset && cd stackset
 pnpm install
-pnpm test        # builds, then checks all 2,828 stacks: every import resolves to a file or dependency, and --detect reads back the same answers
+pnpm test        # builds, then checks all 3,864 stacks: every import resolves to a file or dependency, and --detect reads back the same answers
 npm link         # run create-stackset from anywhere
 ```
 

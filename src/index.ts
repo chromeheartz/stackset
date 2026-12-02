@@ -16,6 +16,7 @@ import {
   REPO_IDS,
   FRAMEWORK,
   FRAMEWORK_IDS,
+  isNext,
   SERVER,
   SERVER_IDS,
   STYLE,
@@ -46,7 +47,7 @@ ${L('사용법: npm create stackset@latest [이름] -- [옵션]', 'Usage: npm cr
   ${L('--graphql-url <url>     apollo, urql 엔드포인트', '--graphql-url <url>     endpoint for apollo, urql')}
   ${L('-y, --yes               빠진 값은 기본값으로, 확인은 모두 예로', '-y, --yes               fill missing values with defaults, answer yes to every confirm')}
   ${L('--skip-install          의존성 설치 건너뛰기', '--skip-install          do not install dependencies')}
-  --lang      ${LANGS.join(' | ')}  ${L('(기본: 시스템 언어, STACKSET_LANG)', '(default: system language, STACKSET_LANG)')}
+  --lang      ${LANGS.join(' | ')}  ${L('(기본: en, STACKSET_LANG)', '(default: en, STACKSET_LANG)')}
 
 ${L('프리셋 파일', 'Preset file')}: ${PRESET_PATH}`
 
@@ -257,9 +258,9 @@ async function main(): Promise<void> {
     )
   } else {
     // Next.js는 React 19 기준이라 React 19에서 실행되지 않는 Recoil은 고를 수 없다
-    const allowed = options(CLIENT).filter((o) => fw === 'vite' || o.value !== 'recoil')
+    const allowed = options(CLIENT).filter((o) => !isNext(fw) || o.value !== 'recoil')
     clientA = await q('client', () => p.select({ message: L('클라이언트 상태 관리는?', 'Client state?'), options: allowed }), DEFAULTS.client)
-    if (fw !== 'vite' && clientA === 'recoil') bail(L('Recoil은 React 19에서 실행되지 않아서 Next.js와 함께 쓸 수 없어요. --framework vite 로 만들거나 다른 클라이언트 상태를 골라 주세요.', 'Recoil does not run on React 19, so it cannot be used with Next.js. Use --framework vite or pick another client state.'))
+    if (isNext(fw) && clientA === 'recoil') bail(L('Recoil은 React 19에서 실행되지 않아서 Next.js와 함께 쓸 수 없어요. --framework vite·electron 으로 만들거나 다른 클라이언트 상태를 골라 주세요.', 'Recoil does not run on React 19, so it cannot be used with Next.js. Use --framework vite or electron, or pick another client state.'))
   }
   if (CLIENT[clientA].warn) p.log.warn(say(CLIENT[clientA].warn!))
 

@@ -13,13 +13,13 @@ test('만든 프로젝트를 다시 읽으면 같은 조합이 나온다', async
   try {
     let i = 0
     for (const ts of [true, false])
-      for (const framework of ['vite', 'next-app', 'next-pages'])
+      for (const framework of ['vite', 'next-app', 'next-pages', 'electron'])
     for (const repo of ['single', 'mono'])
         for (const server of SERVER_IDS)
           for (const client of CLIENT_IDS)
             for (const style of STYLE_IDS) {
               if (FORCES_REDUX.includes(server) && client !== 'redux-toolkit') continue
-              if (framework !== 'vite' && client === 'recoil') continue
+              if (framework.startsWith('next') && client === 'recoil') continue
               const a = { ...DEFAULTS, name: 'app', node: 24, framework, ts, repo, server, client, style }
               const dir = join(base, String(i++))
               await writeProject(dir, buildFiles(a, { name: 'pnpm', version: '10.0.0' }))
@@ -43,7 +43,7 @@ test('공유 명령', () => {
 test('GraphQL 주소는 Vite, Next.js 모두 다시 읽힌다', async () => {
   const base = await mkdtemp(join(tmpdir(), 'stackset-gql-'))
   try {
-    for (const framework of ['vite', 'next-app', 'next-pages'])
+    for (const framework of ['vite', 'next-app', 'next-pages', 'electron'])
       for (const server of ['apollo', 'urql']) {
         const dir = join(base, `${framework}-${server}`)
         const a = { ...DEFAULTS, name: 'app', node: 24, framework, server, graphqlUrl: 'https://api.example.com/graphql' }

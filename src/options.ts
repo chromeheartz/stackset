@@ -6,13 +6,16 @@ export const SERVER_IDS = ['tanstack-query', 'swr', 'rtk-query', 'redux-saga', '
 export const CLIENT_IDS = ['zustand', 'jotai', 'redux-toolkit', 'recoil', 'mobx', 'valtio', 'none'] as const
 export const STYLE_IDS = ['tailwind', 'css-modules', 'sass', 'styled-components', 'emotion', 'vanilla-extract', 'panda'] as const
 export const REPO_IDS = ['single', 'mono'] as const
-export const FRAMEWORK_IDS = ['vite', 'next-app', 'next-pages'] as const
+export const FRAMEWORK_IDS = ['vite', 'next-app', 'next-pages', 'electron'] as const
 
 export type ServerId = (typeof SERVER_IDS)[number]
 export type ClientId = (typeof CLIENT_IDS)[number]
 export type StyleId = (typeof STYLE_IDS)[number]
 export type RepoId = (typeof REPO_IDS)[number]
 export type Framework = (typeof FRAMEWORK_IDS)[number]
+
+/** Next.js(서버 렌더링)인지. Electron 화면은 Vite와 같은 SPA다 */
+export const isNext = (f: Framework): boolean => f === 'next-app' || f === 'next-pages'
 
 export interface Answers {
   name: string
@@ -87,6 +90,7 @@ export const FRAMEWORK: Record<Framework, { label: string; hint: Text }> = {
   vite: { label: 'Vite', hint: { ko: 'React SPA', en: 'React SPA' } },
   'next-app': { label: 'Next.js App Router', hint: { ko: 'app/ · 서버 컴포넌트', en: 'app/ · Server Components' } },
   'next-pages': { label: 'Next.js Pages Router', hint: { ko: 'pages/', en: 'pages/' } },
+  electron: { label: 'Electron', hint: { ko: '데스크톱 앱 · electron-vite', en: 'desktop app · electron-vite' } },
 }
 
 // ponytail: 버전은 0.1.0 작성 시점(2026-11-30) npm 최신값. 템플릿을 고칠 때 같이 올린다.
@@ -95,6 +99,8 @@ export const V = {
   'react-dom': '^19.3.1',
   vite: '^8.4.0',
   '@vitejs/plugin-react': '^6.3.0',
+  electron: '^45.6.0',
+  'electron-vite': '^6.0.0',
   typescript: '^7.0.2',
   // Next.js는 TypeScript 5 API로 타입 검사를 한다 (create-next-app 템플릿도 ^5)
   'typescript-next': '^5.9.3',
@@ -121,7 +127,7 @@ export async function fetchTodos()${c.t(': Promise<Todo[]>')} {
 `,
 })
 
-const todoList = (items: string) => `<ul>
+const todoList = (items: string) => `<ul className="todos">
       {${items}.map((todo) => (
         <li key={todo.id}>{todo.title}</li>
       ))}
@@ -129,7 +135,7 @@ const todoList = (items: string) => `<ul>
 
 const TODOS = { name: 'Todos', file: 'components/Todos' }
 const GQL = { name: 'GraphQLStatus', file: 'components/GraphQLStatus' }
-const COUNTER = { name: 'Counter', file: 'components/Counter' }
+const THEME = { name: 'ThemeToggle', file: 'components/ThemeToggle' }
 
 export const SERVER: Record<ServerId, Layer> = {
   'tanstack-query': {
@@ -418,9 +424,26 @@ export function Todos() {
   },
 }
 
-const counterView = (count: string, onClick: string) => `<button type="button" onClick={${onClick}}>
-      ${L('눌린 횟수', 'Clicks')}: {${count}}
-    </button>`
+/** 클라이언트 상태로 테마를 들고, 바뀔 때마다 <html data-theme>에 반영하는 버튼 */
+function themeComponent(imports: string, body: string[], observer = false, useState = false): string {
+  const react = `import { ${useState ? 'useEffect, useState' : 'useEffect'} } from 'react'`
+  const fn = [
+    `${observer ? 'export const ThemeToggle = observer(function ThemeToggle() {' : 'export function ThemeToggle() {'}`,
+    ...body.map((l) => `  ${l}`),
+    '',
+    '  useEffect(() => {',
+    '    document.documentElement.dataset.theme = theme',
+    '  }, [theme])',
+    '',
+    '  return (',
+    '    <button type="button" onClick={toggle}>',
+    `      {theme === 'dark' ? '${L('라이트 모드로', 'Switch to light')}' : '${L('다크 모드로', 'Switch to dark')}'}`,
+    '    </button>',
+    '  )',
+    observer ? '})' : '}',
+  ]
+  return [react, ...(imports ? [imports] : []), '', ...fn, ''].join('\n')
+}
 
 /** 서버 상태가 이 둘이면 Redux store가 이미 생기므로 클라이언트 상태는 Redux Toolkit으로 정해진다 */
 export const FORCES_REDUX: readonly ServerId[] = ['rtk-query', 'redux-saga']
@@ -430,14 +453,14 @@ function reduxStore(c: Ctx): string {
   const saga = c.a.server === 'redux-saga'
   const lines = ["import { configureStore } from '@reduxjs/toolkit'"]
   if (saga) lines.push("import createSagaMiddleware from 'redux-saga'")
-  lines.push("import { counterSlice } from '../features/counter/counterSlice'")
+  lines.push("import { themeSlice } from '../features/theme/themeSlice'")
   if (saga) lines.push("import { todosSlice } from '../features/todos/todosSlice'", "import { rootSaga } from '../sagas/todoSaga'")
   if (rtk) lines.push("import { api } from '../services/api'")
   lines.push('')
   // Next.js는 서버에서 요청마다 store를 새로 만들어야 해서, 어느 프레임워크든 makeStore로 통일한다
   lines.push('export function makeStore() {')
   if (saga) lines.push('  const sagaMiddleware = createSagaMiddleware()')
-  lines.push('  const store = configureStore({', '    reducer: {', '      counter: counterSlice.reducer,')
+  lines.push('  const store = configureStore({', '    reducer: {', '      theme: themeSlice.reducer,')
   if (saga) lines.push('      todos: todosSlice.reducer,')
   if (rtk) lines.push('      [api.reducerPath]: api.reducer,')
   lines.push('    },')
@@ -456,31 +479,24 @@ export const CLIENT: Record<ClientId, Layer> = {
     detect: ['zustand'],
     hint: { ko: '스토어 예제 1개', en: 'one example store' },
     deps: { zustand: '^5.1.0' },
-    component: COUNTER,
+    component: THEME,
     files: (c) => ({
-      [`src/stores/useCounterStore.${c.x}`]: `import { create } from 'zustand'
+      [`src/stores/useThemeStore.${c.x}`]: `import { create } from 'zustand'
 ${c.t(`
-interface CounterState {
-  count: number
-  increment: () => void
+interface ThemeState {
+  theme: 'dark' | 'light'
+  toggle: () => void
 }
 `)}
-export const useCounterStore = create${c.t('<CounterState>()')}((set) => ({
-  count: 0,
-  increment: () => set((state) => ({ count: state.count + 1 })),
+export const useThemeStore = create${c.t('<ThemeState>()')}((set) => ({
+  theme: 'dark',
+  toggle: () => set((state) => ({ theme: state.theme === 'dark' ? 'light' : 'dark' })),
 }))
 `,
-      [`src/components/Counter.${c.jx}`]: `import { useCounterStore } from '../stores/useCounterStore'
-
-export function Counter() {
-  const count = useCounterStore((state) => state.count)
-  const increment = useCounterStore((state) => state.increment)
-
-  return (
-    ${counterView('count', 'increment')}
-  )
-}
-`,
+      [`src/components/ThemeToggle.${c.jx}`]: themeComponent(
+        "import { useThemeStore } from '../stores/useThemeStore'",
+        ['const theme = useThemeStore((state) => state.theme)', 'const toggle = useThemeStore((state) => state.toggle)'],
+      ),
     }),
   },
 
@@ -489,23 +505,16 @@ export function Counter() {
     detect: ['jotai'],
     hint: { ko: 'atom 예제 1개', en: 'one example atom' },
     deps: { jotai: '^3.0.2' },
-    component: COUNTER,
+    component: THEME,
     files: (c) => ({
-      [`src/atoms/counter.${c.x}`]: `import { atom } from 'jotai'
+      [`src/atoms/theme.${c.x}`]: `import { atom } from 'jotai'
 
-export const countAtom = atom(0)
+export const themeAtom = atom${c.t("<'dark' | 'light'>")}('dark')
 `,
-      [`src/components/Counter.${c.jx}`]: `import { useAtom } from 'jotai'
-import { countAtom } from '../atoms/counter'
-
-export function Counter() {
-  const [count, setCount] = useAtom(countAtom)
-
-  return (
-    ${counterView('count', '() => setCount((n) => n + 1)')}
-  )
-}
-`,
+      [`src/components/ThemeToggle.${c.jx}`]: themeComponent(
+        "import { useAtom } from 'jotai'\nimport { themeAtom } from '../atoms/theme'",
+        ['const [theme, setTheme] = useAtom(themeAtom)', "const toggle = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))"],
+      ),
     }),
   },
 
@@ -520,7 +529,7 @@ export function Counter() {
       open: '<Provider store={store}>',
       close: '</Provider>',
     },
-    component: COUNTER,
+    component: THEME,
     files: (c) => ({
       [`src/store/index.${c.x}`]: reduxStore(c),
       [`src/store/hooks.${c.x}`]: c.a.ts
@@ -532,32 +541,24 @@ export const useAppSelector = useSelector.withTypes<RootState>()
 `
         : `export { useDispatch as useAppDispatch, useSelector as useAppSelector } from 'react-redux'
 `,
-      [`src/features/counter/counterSlice.${c.x}`]: `import { createSlice } from '@reduxjs/toolkit'
+      [`src/features/theme/themeSlice.${c.x}`]: `import { createSlice } from '@reduxjs/toolkit'
 
-export const counterSlice = createSlice({
-  name: 'counter',
-  initialState: { value: 0 },
+export const themeSlice = createSlice({
+  name: 'theme',
+  initialState: { value: 'dark'${c.t(" as 'dark' | 'light'")} },
   reducers: {
-    increment: (state) => {
-      state.value += 1
+    toggleTheme: (state) => {
+      state.value = state.value === 'dark' ? 'light' : 'dark'
     },
   },
 })
 
-export const { increment } = counterSlice.actions
+export const { toggleTheme } = themeSlice.actions
 `,
-      [`src/components/Counter.${c.jx}`]: `import { increment } from '../features/counter/counterSlice'
-import { useAppDispatch, useAppSelector } from '../store/hooks'
-
-export function Counter() {
-  const count = useAppSelector((state) => state.counter.value)
-  const dispatch = useAppDispatch()
-
-  return (
-    ${counterView('count', '() => dispatch(increment())')}
-  )
-}
-`,
+      [`src/components/ThemeToggle.${c.jx}`]: themeComponent(
+        "import { toggleTheme } from '../features/theme/themeSlice'\nimport { useAppDispatch, useAppSelector } from '../store/hooks'",
+        ['const theme = useAppSelector((state) => state.theme.value)', 'const dispatch = useAppDispatch()', 'const toggle = () => dispatch(toggleTheme())'],
+      ),
     }),
   },
 
@@ -577,23 +578,16 @@ export function Counter() {
       open: '<RecoilRoot>',
       close: '</RecoilRoot>',
     },
-    component: COUNTER,
+    component: THEME,
     files: (c) => ({
-      [`src/atoms/counter.${c.x}`]: `import { atom } from 'recoil'
+      [`src/atoms/theme.${c.x}`]: `import { atom } from 'recoil'
 
-export const countState = atom({ key: 'count', default: 0 })
+export const themeState = atom${c.t("<'dark' | 'light'>")}({ key: 'theme', default: 'dark' })
 `,
-      [`src/components/Counter.${c.jx}`]: `import { useRecoilState } from 'recoil'
-import { countState } from '../atoms/counter'
-
-export function Counter() {
-  const [count, setCount] = useRecoilState(countState)
-
-  return (
-    ${counterView('count', '() => setCount((n) => n + 1)')}
-  )
-}
-`,
+      [`src/components/ThemeToggle.${c.jx}`]: themeComponent(
+        "import { useRecoilState } from 'recoil'\nimport { themeState } from '../atoms/theme'",
+        ['const [theme, setTheme] = useRecoilState(themeState)', "const toggle = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))"],
+      ),
     }),
   },
 
@@ -602,33 +596,29 @@ export function Counter() {
     detect: ['mobx'],
     hint: { ko: 'observable 스토어', en: 'observable store' },
     deps: { mobx: '^7.1.8', 'mobx-react-lite': '^5.1.4' },
-    component: COUNTER,
+    component: THEME,
     files: (c) => ({
-      [`src/stores/counterStore.${c.x}`]: `import { makeAutoObservable } from 'mobx'
+      [`src/stores/themeStore.${c.x}`]: `import { makeAutoObservable } from 'mobx'
 
-class CounterStore {
-  count = 0
+class ThemeStore {
+  theme${c.t(": 'dark' | 'light'")} = 'dark'
 
   constructor() {
     makeAutoObservable(this)
   }
 
-  increment() {
-    this.count += 1
+  toggle() {
+    this.theme = this.theme === 'dark' ? 'light' : 'dark'
   }
 }
 
-export const counterStore = new CounterStore()
+export const themeStore = new ThemeStore()
 `,
-      [`src/components/Counter.${c.jx}`]: `import { observer } from 'mobx-react-lite'
-import { counterStore } from '../stores/counterStore'
-
-export const Counter = observer(function Counter() {
-  return (
-    ${counterView('counterStore.count', '() => counterStore.increment()')}
-  )
-})
-`,
+      [`src/components/ThemeToggle.${c.jx}`]: themeComponent(
+        "import { observer } from 'mobx-react-lite'\nimport { themeStore } from '../stores/themeStore'",
+        ['const theme = themeStore.theme', 'const toggle = () => themeStore.toggle()'],
+        true,
+      ),
     }),
   },
 
@@ -637,46 +627,297 @@ export const Counter = observer(function Counter() {
     detect: ['valtio'],
     hint: { ko: 'proxy 상태', en: 'proxy state' },
     deps: { valtio: '^2.3.2' },
-    component: COUNTER,
+    component: THEME,
     files: (c) => ({
-      [`src/state/counter.${c.x}`]: `import { proxy } from 'valtio'
+      [`src/state/theme.${c.x}`]: `import { proxy } from 'valtio'
 
-export const counterState = proxy({ count: 0 })
-`,
-      [`src/components/Counter.${c.jx}`]: `import { useSnapshot } from 'valtio'
-import { counterState } from '../state/counter'
+export const themeState = proxy${c.t("<{ theme: 'dark' | 'light' }>")}({ theme: 'dark' })
 
-export function Counter() {
-  const snap = useSnapshot(counterState)
-
-  return (
-    ${counterView('snap.count', '() => counterState.count++')}
-  )
+export function toggleTheme() {
+  themeState.theme = themeState.theme === 'dark' ? 'light' : 'dark'
 }
 `,
+      [`src/components/ThemeToggle.${c.jx}`]: themeComponent(
+        "import { useSnapshot } from 'valtio'\nimport { themeState, toggleTheme } from '../state/theme'",
+        ['const { theme } = useSnapshot(themeState)', 'const toggle = toggleTheme'],
+      ),
     }),
   },
 
   none: {
     label: { ko: '없음', en: 'None' },
     hint: { ko: 'useState만', en: 'useState only' },
-    component: COUNTER,
+    component: THEME,
     files: (c) => ({
-      [`src/components/Counter.${c.jx}`]: `import { useState } from 'react'
-
-export function Counter() {
-  const [count, setCount] = useState(0)
-
-  return (
-    ${counterView('count', '() => setCount((n) => n + 1)')}
-  )
-}
-`,
+      [`src/components/ThemeToggle.${c.jx}`]: themeComponent(
+        '',
+        [`const [theme, setTheme] = useState${c.t("<'dark' | 'light'>")}('dark')`, "const toggle = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))"],
+        false,
+        true,
+      ),
     }),
   },
 }
 
-const BODY_CSS = 'body {\n  margin: 0;\n  font-family: system-ui, sans-serif;\n}\n'
+// 예제 화면의 기본 모양. 스타일 방식마다 그 방식의 전역 스타일 자리에 같은 규칙을 넣는다
+const BODY_CSS = `/* 다크가 기본이고, <html data-theme="light">이면 라이트로 바뀐다 */
+:root {
+  color-scheme: dark;
+  --bg: #14151a;
+  --surface: #1d1f26;
+  --text: #ececf1;
+  --muted: #9a9eab;
+  --line: #2c2f38;
+  --accent: #8b97ff;
+  --accent-ink: #14151a;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f6f6f3;
+  --surface: #ffffff;
+  --text: #1e1f24;
+  --muted: #6b6f7a;
+  --line: #e3e3de;
+  --accent: #5b6be8;
+  --accent-ink: #ffffff;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  transition: background 0.2s, color 0.2s;
+}
+
+code {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 0.85em;
+}
+
+/* 왼쪽: 로고와 파일 지도, 오른쪽: 살아 있는 예제 */
+main {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 1.25rem 2.5rem;
+  align-items: start;
+}
+
+.guide {
+  position: sticky;
+  top: 2rem;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.logo {
+  width: 56px;
+  height: 56px;
+  color: var(--accent);
+}
+
+h1 {
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.hint {
+  margin: 0;
+  color: var(--muted);
+}
+
+.hint code {
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 1px 6px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chips li {
+  font-size: 0.8rem;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+
+.guide h2 {
+  margin: 0.75rem 0 0;
+}
+
+.map {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0 0 0 0.9rem;
+  list-style: none;
+  border-left: 2px solid var(--line);
+  font-size: 0.85rem;
+}
+
+.map b {
+  display: block;
+  font-size: 0.78rem;
+}
+
+.map code,
+.file {
+  display: block;
+  color: var(--accent);
+}
+
+.fresh {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.fresh-files {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.demos {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.file {
+  display: none;
+  overflow-wrap: anywhere;
+  margin: -0.35rem 0 0.6rem;
+  font-size: 0.78rem;
+}
+
+section {
+  padding: 1.25rem 1.5rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+h2 {
+  margin: 0 0 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.todos {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.todos li {
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.todos li:first-child {
+  border-top: 0;
+}
+
+p {
+  margin: 0;
+}
+
+button {
+  font: inherit;
+  font-weight: 600;
+  margin-right: 0.75rem;
+  padding: 0.45rem 1rem;
+  color: var(--accent-ink);
+  background: var(--accent);
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: filter 0.15s, transform 0.1s;
+}
+
+button:hover {
+  filter: brightness(1.08);
+}
+
+button:active {
+  transform: translateY(1px);
+}
+
+footer {
+  padding: 1.25rem 1.5rem;
+  border: 1px dashed var(--accent);
+  border-radius: 12px;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+footer p + p {
+  margin-top: 0.5rem;
+}
+
+a {
+  margin-right: 1rem;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 좁은 화면: 파일 지도를 접고, 각 예제 카드 위에 파일 경로를 보인다 */
+@media (max-width: 760px) {
+  main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .guide {
+    position: static;
+  }
+
+  .map,
+  .guide h2 {
+    display: none;
+  }
+
+  .file {
+    display: block;
+  }
+}
+`
+
+// Tailwind와 Panda는 기본 규칙을 base 레이어에 넣어서 유틸리티 클래스가 이기게 한다
+const LAYER_BASE = `@layer base {\n${BODY_CSS.replace(/^(?=.)/gm, '  ')}}\n`
+const TW_CSS = `@import "tailwindcss";\n\n${LAYER_BASE}`
 
 const SC_GLOBAL = `import { createGlobalStyle } from 'styled-components'
 
@@ -693,14 +934,14 @@ export const STYLE: Record<StyleId, Layer> = {
     devDeps: { tailwindcss: '^4.3.5', '@tailwindcss/vite': '^4.3.5' },
     vitePlugin: { import: "import tailwindcss from '@tailwindcss/vite'", call: 'tailwindcss()' },
     sideImports: ['~/index.css'],
-    files: () => ({ 'src/index.css': '@import "tailwindcss";\n' }),
-    app: { imports: [], open: '<main className="mx-auto max-w-xl space-y-6 p-8">', close: '</main>' },
+    files: () => ({ 'src/index.css': TW_CSS }),
+    app: { imports: [], open: '<main className="mx-auto max-w-5xl p-8">', close: '</main>' },
     // Next.js에는 Vite 플러그인 대신 PostCSS 플러그인
     next: {
       devDeps: { tailwindcss: '^4.3.5', '@tailwindcss/postcss': '^4.3.5' },
       vitePlugin: undefined,
       files: () => ({
-        'src/index.css': '@import "tailwindcss";\n',
+        'src/index.css': TW_CSS,
         'postcss.config.mjs': "export default {\n  plugins: {\n    '@tailwindcss/postcss': {},\n  },\n}\n",
       }),
     },
@@ -712,7 +953,7 @@ export const STYLE: Record<StyleId, Layer> = {
     sideImports: ['~/index.css'],
     files: () => ({
       'src/index.css': BODY_CSS,
-      'src/App.module.css': '.main {\n  max-width: 36rem;\n  margin: 0 auto;\n  padding: 2rem;\n}\n',
+      'src/App.module.css': '.main {\n  max-width: 68rem;\n  margin: 0 auto;\n  padding: 2rem;\n}\n',
     }),
     app: { imports: ["import styles from './App.module.css'"], open: '<main className={styles.main}>', close: '</main>' },
   },
@@ -724,7 +965,7 @@ export const STYLE: Record<StyleId, Layer> = {
     devDeps: { 'sass-embedded': '^1.108.2' },
     sideImports: ['~/styles/global.scss'],
     files: () => ({
-      'src/styles/_variables.scss': '$max-width: 36rem;\n$space: 2rem;\n',
+      'src/styles/_variables.scss': '$max-width: 68rem;\n$space: 2rem;\n',
       'src/styles/global.scss': `@use 'variables' as *;
 
 ${BODY_CSS}
@@ -752,7 +993,7 @@ ${BODY_CSS}
     files: (c) => ({ [`src/styles/GlobalStyle.${c.x}`]: SC_GLOBAL }),
     app: {
       imports: ["import styled from 'styled-components'", "import { GlobalStyle } from './styles/GlobalStyle'"],
-      decl: 'const Main = styled.main`\n  max-width: 36rem;\n  margin: 0 auto;\n  padding: 2rem;\n`',
+      decl: 'const Main = styled.main`\n  max-width: 68rem;\n  margin: 0 auto;\n  padding: 2rem;\n`',
       open: '<Main>\n<GlobalStyle />',
       close: '</Main>',
     },
@@ -830,7 +1071,7 @@ export default class MyDocument extends Document {
     deps: { '@emotion/react': '^11.14.0', '@emotion/styled': '^11.14.1' },
     app: {
       imports: ["import { Global, css } from '@emotion/react'", "import styled from '@emotion/styled'"],
-      decl: 'const Main = styled.main`\n  max-width: 36rem;\n  margin: 0 auto;\n  padding: 2rem;\n`\n\nconst globalStyles = css`\n  body {\n    margin: 0;\n    font-family: system-ui, sans-serif;\n  }\n`',
+      decl: `const Main = styled.main\`\n  max-width: 68rem;\n  margin: 0 auto;\n  padding: 2rem;\n\`\n\nconst globalStyles = css\`\n${BODY_CSS.replace(/^(?=.)/gm, '  ')}\``,
       open: '<Main>\n<Global styles={globalStyles} />',
       close: '</Main>',
     },
@@ -886,12 +1127,13 @@ export function EmotionRegistry({ children }${c.t(': { children: ReactNode }')})
     deps: { '@vanilla-extract/css': '^1.21.3' },
     devDeps: { '@vanilla-extract/vite-plugin': '^5.2.6' },
     vitePlugin: { import: "import { vanillaExtractPlugin } from '@vanilla-extract/vite-plugin'", call: 'vanillaExtractPlugin()' },
+    // 요소 선택자 규칙은 globalStyle보다 CSS 파일이 읽기 쉬워서 따로 둔다
+    sideImports: ['~/index.css'],
     files: (c) => ({
-      [`src/App.css.${c.x}`]: `import { globalStyle, style } from '@vanilla-extract/css'
+      'src/index.css': BODY_CSS,
+      [`src/App.css.${c.x}`]: `import { style } from '@vanilla-extract/css'
 
-globalStyle('body', { margin: 0, fontFamily: 'system-ui, sans-serif' })
-
-export const main = style({ maxWidth: '36rem', margin: '0 auto', padding: '2rem' })
+export const main = style({ maxWidth: '68rem', margin: '0 auto', padding: '2rem' })
 `,
     }),
     app: { imports: ["import * as styles from './App.css'"], open: '<main className={styles.main}>', close: '</main>' },
@@ -928,11 +1170,11 @@ export default defineConfig({
 })
 `,
       'postcss.config.cjs': "module.exports = {\n  plugins: {\n    '@pandacss/dev/postcss': {},\n  },\n}\n",
-      'src/index.css': '@layer reset, base, tokens, recipes, utilities;\n',
+      'src/index.css': `@layer reset, base, tokens, recipes, utilities;\n\n${LAYER_BASE}`,
     }),
     app: {
       imports: ["import { css } from '../styled-system/css'"],
-      open: "<main className={css({ maxWidth: '36rem', margin: '0 auto', padding: '8' })}>",
+      open: "<main className={css({ maxWidth: '68rem', margin: '0 auto', padding: '8' })}>",
       close: '</main>',
     },
   },

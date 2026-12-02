@@ -1,7 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { L, say } from './i18n.js'
-import { CLIENT, DEFAULTS, FORCES_REDUX, FRAMEWORK, SERVER, STYLE, type Answers, type Framework, type Layer } from './options.js'
+import { CLIENT, DEFAULTS, FORCES_REDUX, FRAMEWORK, SERVER, STYLE, isNext, type Answers, type Framework, type Layer } from './options.js'
 
 export type Shareable = Omit<Answers, 'name' | 'node' | 'graphqlUrl'> & { node?: number; graphqlUrl?: string }
 
@@ -125,13 +125,13 @@ export async function detect(root: string): Promise<Detected> {
   if ('next' in deps) {
     const hasApp = (await exists(join(app.dir, 'src/app/layout.tsx'))) || (await exists(join(app.dir, 'src/app/layout.jsx'))) || (await dirExists(join(app.dir, 'app'))) || (await dirExists(join(app.dir, 'src/app')))
     framework = hasApp ? 'next-app' : 'next-pages'
-  }
+  } else if ('electron' in deps) framework = 'electron'
   evidence.push([
     L('프레임워크', 'Framework'),
     FRAMEWORK[framework].label,
-    framework === 'vite' ? L('next 없음', 'no next') : framework === 'next-app' ? L('next + app/ 폴더', 'next + app/ folder') : L('next + pages/ 폴더', 'next + pages/ folder'),
+    framework === 'vite' ? L('next 없음', 'no next') : framework === 'electron' ? 'electron' : framework === 'next-app' ? L('next + app/ 폴더', 'next + app/ folder') : L('next + pages/ 폴더', 'next + pages/ folder'),
   ])
-  if (framework !== 'vite' && !(await dirExists(join(app.dir, 'src')))) notes.push(L('src/ 폴더 없이 루트에 app/, pages/를 둔 구조예요. 새 프로젝트는 src/ 아래에 만들어져요.', 'app/ or pages/ sits at the root without src/. New projects are created under src/.'))
+  if (isNext(framework) && !(await dirExists(join(app.dir, 'src')))) notes.push(L('src/ 폴더 없이 루트에 app/, pages/를 둔 구조예요. 새 프로젝트는 src/ 아래에 만들어져요.', 'app/ or pages/ sits at the root without src/. New projects are created under src/.'))
 
   const ts = 'typescript' in deps || (await exists(join(app.dir, 'tsconfig.json')))
   evidence.push(['TypeScript', ts ? L('예', 'yes') : L('아니오', 'no'), ts ? L('typescript 의존성', 'typescript dependency') : L('typescript 없음', 'no typescript')])
@@ -145,7 +145,7 @@ export async function detect(root: string): Promise<Detected> {
   } else {
     client = await pick(L('클라이언트 상태', 'Client state'), CLIENT, 'none', L('해당 라이브러리 없음', 'none of the libraries'))
   }
-  if (framework !== 'vite' && client === 'recoil') notes.push(L('Recoil은 React 19에서 실행되지 않아서 Next.js와 함께 만들 수 없어요. 공유 명령의 --client를 바꿔 주세요.', 'Recoil does not run on React 19, so it cannot be created with Next.js. Change --client in the shared command.'))
+  if (isNext(framework) && client === 'recoil') notes.push(L('Recoil은 React 19에서 실행되지 않아서 Next.js와 함께 만들 수 없어요. 공유 명령의 --client를 바꿔 주세요.', 'Recoil does not run on React 19, so it cannot be created with Next.js. Change --client in the shared command.'))
   const style = await pick(L('스타일', 'Styling'), STYLE, 'css-modules', L('해당 라이브러리 없음, 기본 CSS로 봄', 'no styling library, treated as plain CSS'))
 
   const answers: Shareable = { framework, ts, repo: app.mono ? 'mono' : 'single', server, client, style }
