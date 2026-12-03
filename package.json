@@ -1,7 +1,7 @@
 {
   "name": "create-stackset",
   "version": "0.2.0",
-  "description": "질문 몇 개로 React 프로젝트(Vite, Next.js)를 만드는 스캐폴딩 CLI",
+  "description": "Scaffold a React project (Vite, Next.js, Electron) from a few answers",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/chromeheartz/stackset.git"
