@@ -1,6 +1,6 @@
 {
   "name": "create-stackset",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Scaffold a React project (Vite, Next.js, Electron) from a few answers",
   "repository": {
     "type": "git",
