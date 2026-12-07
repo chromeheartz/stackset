@@ -97,17 +97,17 @@ export const FRAMEWORK: Record<Framework, { label: string; hint: Text }> = {
 export const V = {
   react: '^19.3.1',
   'react-dom': '^19.3.1',
-  vite: '^8.4.0',
-  '@vitejs/plugin-react': '^6.3.0',
-  electron: '^45.6.0',
+  vite: '^8.4.1',
+  '@vitejs/plugin-react': '^6.3.1',
+  electron: '^45.6.1',
   'electron-vite': '^6.0.0',
   typescript: '^7.0.2',
   // Next.js는 TypeScript 5 API로 타입 검사를 한다 (create-next-app 템플릿도 ^5)
   'typescript-next': '^5.9.3',
-  next: '^16.4.6',
+  next: '^16.5.0',
   '@types/react': '^19.3.3',
   '@types/react-dom': '^19.3.0',
-  turbo: '^2.11.13',
+  turbo: '^2.11.14',
 } as const
 
 const API = (c: Ctx): Record<string, string> => ({
@@ -142,7 +142,7 @@ export const SERVER: Record<ServerId, Layer> = {
     label: 'TanStack Query',
     detect: ['@tanstack/react-query'],
     hint: { ko: 'QueryClientProvider + 예제 훅', en: 'QueryClientProvider + example hook' },
-    deps: { '@tanstack/react-query': '^5.108.4', '@tanstack/react-query-devtools': '^5.108.4' },
+    deps: { '@tanstack/react-query': '^5.108.6', '@tanstack/react-query-devtools': '^5.108.6' },
     wrap: {
       imports: [
         "import { QueryClient, QueryClientProvider } from '@tanstack/react-query'",
@@ -319,7 +319,7 @@ export function Todos() {
     label: 'Apollo Client',
     detect: ['@apollo/client'],
     hint: { ko: 'GraphQL', en: 'GraphQL' },
-    deps: { '@apollo/client': '^4.3.8', graphql: '^17.1.0', rxjs: '^7.8.2' },
+    deps: { '@apollo/client': '^4.3.9', graphql: '^17.1.0', rxjs: '^7.8.2' },
     wrap: {
       imports: ["import { ApolloProvider } from '@apollo/client/react'", "import { makeClient } from '~/graphql/client'"],
       init: { name: 'client', make: 'makeClient()' },
@@ -362,7 +362,7 @@ export function GraphQLStatus() {
     label: 'urql',
     detect: ['urql', '@urql/core'],
     hint: { ko: 'GraphQL, 가벼움', en: 'GraphQL, lightweight' },
-    deps: { urql: '^5.0.4' },
+    deps: { urql: '^5.0.5' },
     wrap: {
       imports: ["import { Provider as UrqlProvider } from 'urql'", "import { makeClient } from '~/graphql/client'"],
       init: { name: 'client', make: 'makeClient()' },
@@ -504,7 +504,7 @@ export const useThemeStore = create${c.t('<ThemeState>()')}((set) => ({
     label: 'Jotai',
     detect: ['jotai'],
     hint: { ko: 'atom 예제 1개', en: 'one example atom' },
-    deps: { jotai: '^3.0.2' },
+    deps: { jotai: '^3.1.0' },
     component: THEME,
     files: (c) => ({
       [`src/atoms/theme.${c.x}`]: `import { atom } from 'jotai'
