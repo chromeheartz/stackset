@@ -158,6 +158,8 @@ Every question has a flag, so the CLI also runs without prompts (CI, scripts).
 | `--lang` | `en` · `ko` | `en` |
 | `-y`, `--yes` | fill missing values with defaults, answer yes to every confirm | |
 | `--skip-install` | do not install dependencies | |
+| `-h`, `--help` | print every flag and exit | |
+| `-v`, `--version` | print the version and exit | |
 
 Priority: flags > preset > prompts. Without an interactive terminal and without `--yes`, missing values are never prompted for: the CLI lists the missing flags and exits with code 1.
 
